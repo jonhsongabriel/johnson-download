@@ -271,9 +271,29 @@ votre soutien fait toute la différence : 🙏
 ### ☕ Offrez-moi un café
 
 [![Donate PayPal](https://img.shields.io/badge/💵_Donate-PayPal-00457C?logo=paypal&logoColor=white&style=for-the-badge)](https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com)
+[![Mobile Money](https://img.shields.io/badge/📱_Mobile_Money-MVola%20%7C%20Orange%20%7C%20Airtel-orange?style=for-the-badge)](#-mobile-money-madagascar)
 [![Sponsor GitHub](https://img.shields.io/badge/❤️_Sponsor-GitHub_Sponsors-EA4AAA?logo=github&logoColor=white&style=for-the-badge)](https://github.com/sponsors/jonhsongabriel)
 
-**Autres moyens d'aider (gratuits !) :**
+</div>
+
+### 📱 Mobile Money (Madagascar)
+
+Vous êtes à Madagascar ? Vous pouvez soutenir le projet directement par Mobile Money :
+
+| Opérateur | Numéro | Nom du bénéficiaire |
+|---|---|---|
+| 🟡 **MVola** (Telma) | `034 00 000 00` | RATSIMBAHERISON Jonhson |
+| 🟠 **Orange Money** | `032 00 000 00` | RATSIMBAHERISON Jonhson |
+| 🔴 **Airtel Money** | `033 00 000 00` | RATSIMBAHERISON Jonhson |
+
+> ⚠️ **Remplacez les numéros ci-dessus par vos vrais numéros** — ils sont là à titre d'exemple.
+>
+> 📲 **Comment faire** : `#111#` (MVola) ou l'app de votre opérateur →
+> *Transfert d'argent* → entrez le numéro → montant → confirmez.
+> Puis envoyez une capture à **jonhsonratsimbaherison@gmail.com** pour être remercié ici !
+
+> 🔒 Votre numéro Mobile Money reste privé : il apparaît uniquement dans ce README
+> public, jamais partagé avec des tiers.
 
 ⭐ Laissez une étoile au dépôt &nbsp;•&nbsp; 🐛 [Signalez un bug](../../issues/new) &nbsp;•&nbsp; 🔀 Proposez une amélioration &nbsp;•&nbsp; 📢 Parlez-en autour de vous
 
@@ -281,6 +301,14 @@ votre soutien fait toute la différence : 🙏
 
 > 💡 Votre don finance : les nouveaux formats, la correction des bugs quand
 > YouTube change son site, les futures mises à jour… Merci ! ❤️
+
+<div align="center">
+
+**Autres moyens d'aider (gratuits !)**
+
+⭐ Laissez une étoile au dépôt &nbsp;•&nbsp; 🐛 [Signalez un bug](../../issues/new) &nbsp;•&nbsp; 🔀 Proposez une amélioration &nbsp;•&nbsp; 📢 Parlez-en autour de vous
+
+</div>
 
 ---
 
