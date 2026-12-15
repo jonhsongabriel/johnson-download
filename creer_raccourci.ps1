@@ -1,9 +1,8 @@
-param([string]$InstallDir)
+param([string]$InstallDir, [string]$PythonExe)
 $ErrorActionPreference = "Stop"
 
-$py = (& python -c "import sys; print(sys.executable)").Trim()
-$pyw = Join-Path (Split-Path $py) "pythonw.exe"
-if (-not (Test-Path $pyw)) { $pyw = $py }
+$pyw = Join-Path (Split-Path $PythonExe) "pythonw.exe"
+if (-not (Test-Path $pyw)) { $pyw = $PythonExe }
 
 $script = Join-Path $InstallDir "johnson_download.py"
 $icon = Join-Path $InstallDir "assets\johnson.ico"
@@ -21,5 +20,5 @@ foreach ($t in $targets) {
     $lnk.IconLocation = $icon
     $lnk.Description = "Johnson Download"
     $lnk.Save()
-    Write-Host "Raccourci cree : $t"
+    Write-Host "      Raccourci cree : $t"
 }

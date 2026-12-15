@@ -65,15 +65,16 @@ L'interface tient en **deux onglets** :
    *(clic droit → Extraire tout)*
 2. Double-cliquez sur **`INSTALLER.bat`**
 3. Suivez les messages à l'écran — l'installateur :
+   - **cherche Python** sur votre PC, et **l'installe automatiquement** (répondez **O**) s'il est absent
    - copie l'application dans `%LOCALAPPDATA%\Johnson Download`
    - installe les composants nécessaires
    - crée l'icône **Johnson Download sur votre Bureau** (et dans le menu Démarrer)
    - propose d'installer **FFmpeg** (pour le MP3) — répondez **O**
 4. Double-cliquez sur l'icône du Bureau : c'est prêt !
 
-> 🐍 **Python est nécessaire** pour cette option. S'il n'est pas installé, l'installateur vous l'indique :
-> téléchargez-le sur [python.org](https://www.python.org/downloads/) et **cochez « Add python.exe to PATH »**
-> pendant l'installation, puis relancez `INSTALLER.bat`.
+> 🐍 Vous n'avez **rien à installer avant** : si Python manque, l'installateur le télécharge depuis
+> python.org et l'installe pour vous. Si l'installation automatique échoue, installez Python à la main
+> sur [python.org](https://www.python.org/downloads/) en cochant **« Add python.exe to PATH »**, puis relancez `INSTALLER.bat`.
 >
 > 🛡️ Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires** →
 > **Exécuter quand même** (le fichier est un simple script lisible avec le Bloc-notes).
@@ -146,7 +147,7 @@ johnson-download/
 ├── .github/workflows/release.yml   # Compile l'exe automatiquement
 ├── INSTALLER.bat              # Installateur (raccourci Bureau + FFmpeg)
 ├── DESINSTALLER.bat           # Désinstallation
-├── creer_raccourci.ps1 • installer_ffmpeg.ps1   # Scripts utilisés par l'installateur
+├── creer_raccourci.ps1 • installer_python.ps1 • installer_ffmpeg.ps1   # Scripts de l'installateur
 ├── Johnson Download.bat       # Lanceur direct via Python
 └── README.md • LICENSE • CONTRIBUTING.md
 ```
