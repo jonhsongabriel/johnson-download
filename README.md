@@ -59,27 +59,28 @@ L'interface tient en **deux onglets** :
 
 ## 📥 Installation
 
-### ✅ Option 1 — Installation en 1 double-clic (la plus simple)
+### ✅ Option 1 — Assistant d'installation (le plus simple)
 
-1. Téléchargez le projet : bouton vert **Code** → **Download ZIP**, puis **dézippez** le dossier
+1. Téléchargez le projet : bouton vert **Code** → **Download ZIP**, puis **dézippez-le**
    *(clic droit → Extraire tout)*
-2. Double-cliquez sur **`INSTALLER.bat`**
-3. Suivez les messages à l'écran — l'installateur :
-   - **cherche Python** sur votre PC, et **l'installe automatiquement** (répondez **O**) s'il est absent
-   - copie l'application dans `%LOCALAPPDATA%\Johnson Download`
-   - installe les composants nécessaires
-   - crée l'icône **Johnson Download sur votre Bureau** (et dans le menu Démarrer)
-   - propose d'installer **FFmpeg** (pour le MP3) — répondez **O**
-4. Double-cliquez sur l'icône du Bureau : c'est prêt !
+2. Double-cliquez sur **`Installer Johnson Download`**
+3. Une **fenêtre d'installation** s'ouvre (aucune fenêtre noire). **Cochez ou décochez** ce que vous voulez :
+   - ☑ Créer un raccourci sur le **Bureau**
+   - ☑ Ajouter au **menu Démarrer**
+   - ☑ Installer **FFmpeg** (pour le MP3 et la meilleure qualité vidéo)
+   - ☑ **Lancer** Johnson Download à la fin
+4. Cliquez sur **Installer**, attendez la fin, puis sur **Terminer**.
 
-> 🐍 Vous n'avez **rien à installer avant** : si Python manque, l'installateur le télécharge depuis
-> python.org et l'installe pour vous. Si l'installation automatique échoue, installez Python à la main
-> sur [python.org](https://www.python.org/downloads/) en cochant **« Add python.exe to PATH »**, puis relancez `INSTALLER.bat`.
+> 🐍 Python est nécessaire au fonctionnement : si votre ordinateur n'en a pas, l'assistant l'installe
+> automatiquement (case « Python » cochée et verrouillée).
 >
-> 🛡️ Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires** →
-> **Exécuter quand même** (le fichier est un simple script lisible avec le Bloc-notes).
+> 🛡️ Si Windows affiche un avertissement de sécurité (« Windows a protégé votre ordinateur », ou
+> « Ouvrir le fichier — Avertissement de sécurité ») : cliquez sur **Informations complémentaires** →
+> **Exécuter quand même** / **Ouvrir**. Les fichiers d'installation sont des scripts lisibles avec le Bloc-notes.
+> Certains antivirus se méfient des scripts : l'option 2 (`.exe`) évite ce souci.
 >
-> 🗑️ Pour désinstaller : `DESINSTALLER.bat` (vos fichiers téléchargés sont conservés).
+> 🗑️ **Désinstaller** : *Paramètres Windows → Applications → Johnson Download*, ou `Desinstaller.vbs`
+> dans `%LOCALAPPDATA%\Johnson Download` (vos fichiers téléchargés sont conservés).
 
 ### Option 2 — Exécutable `.exe` (aucun Python requis)
 
@@ -145,9 +146,8 @@ johnson-download/
 ├── assets/                    # Logo et icône
 ├── ffmpeg_bin/                # (vide) placez ffmpeg.exe ici en développement
 ├── .github/workflows/release.yml   # Compile l'exe automatiquement
-├── INSTALLER.bat              # Installateur (raccourci Bureau + FFmpeg)
-├── DESINSTALLER.bat           # Désinstallation
-├── creer_raccourci.ps1 • installer_python.ps1 • installer_ffmpeg.ps1   # Scripts de l'installateur
+├── Installer Johnson Download.vbs   # Lance l'assistant d'installation (fenêtre à cocher)
+├── installer.ps1 • desinstaller.ps1 • Desinstaller.vbs   # Assistant et désinstallation
 ├── Johnson Download.bat       # Lanceur direct via Python
 └── README.md • LICENSE • CONTRIBUTING.md
 ```
