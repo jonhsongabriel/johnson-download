@@ -251,6 +251,30 @@ Si Johnson Download vous est utile :
 
 ---
 
+## 💖 Soutenir le projet
+
+Johnson Download est **100 % gratuit** et le restera. Mais le développement,
+les tests et la maintenance prennent du temps. Si l'application vous est utile,
+votre soutien fait toute la différence : 🙏
+
+<div align="center">
+
+### ☕ Offrez-moi un café
+
+[![Donate PayPal](https://img.shields.io/badge/💵_Donate-PayPal-00457C?logo=paypal&logoColor=white&style=for-the-badge)](PAYPAL_LIEN_ICI)
+[![Sponsor GitHub](https://img.shields.io/badge/❤️_Sponsor-GitHub_Sponsors-EA4AAA?logo=github&logoColor=white&style=for-the-badge)](https://github.com/sponsors)
+
+**Autres moyens d'aider (gratuits !) :**
+
+⭐ Laissez une étoile au dépôt &nbsp;•&nbsp; 🐛 [Signalez un bug](../../issues/new) &nbsp;•&nbsp; 🔀 Proposez une amélioration &nbsp;•&nbsp; 📢 Parlez-en autour de vous
+
+</div>
+
+> 💡 Votre don finance : les nouveaux formats, la correction des bugs quand
+> YouTube change son site, les futures mises à jour… Merci ! ❤️
+
+---
+
 ## 📄 Licence
 
 Distribué sous licence **MIT**. Voir [LICENSE](LICENSE) pour plus de détails.
