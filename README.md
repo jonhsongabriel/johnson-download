@@ -59,20 +59,39 @@ L'interface tient en **deux onglets** :
 
 ## 📥 Installation
 
-### Option 1 — Exécutable prêt à l'emploi (recommandé ✅)
+### ✅ Option 1 — Installation en 1 double-clic (la plus simple)
+
+1. Téléchargez le projet : bouton vert **Code** → **Download ZIP**, puis **dézippez** le dossier
+   *(clic droit → Extraire tout)*
+2. Double-cliquez sur **`INSTALLER.bat`**
+3. Suivez les messages à l'écran — l'installateur :
+   - copie l'application dans `%LOCALAPPDATA%\Johnson Download`
+   - installe les composants nécessaires
+   - crée l'icône **Johnson Download sur votre Bureau** (et dans le menu Démarrer)
+   - propose d'installer **FFmpeg** (pour le MP3) — répondez **O**
+4. Double-cliquez sur l'icône du Bureau : c'est prêt !
+
+> 🐍 **Python est nécessaire** pour cette option. S'il n'est pas installé, l'installateur vous l'indique :
+> téléchargez-le sur [python.org](https://www.python.org/downloads/) et **cochez « Add python.exe to PATH »**
+> pendant l'installation, puis relancez `INSTALLER.bat`.
+>
+> 🛡️ Si Windows affiche « Windows a protégé votre ordinateur » : **Informations complémentaires** →
+> **Exécuter quand même** (le fichier est un simple script lisible avec le Bloc-notes).
+>
+> 🗑️ Pour désinstaller : `DESINSTALLER.bat` (vos fichiers téléchargés sont conservés).
+
+### Option 2 — Exécutable `.exe` (aucun Python requis)
 
 1. Ouvrez la page **[Releases](https://github.com/jonhsongabriel/johnson-download/releases/latest)**
-2. Téléchargez **`Johnson Download.exe`** (FFmpeg est inclus)
-3. Double-cliquez — aucune installation, aucun Python requis
+2. Téléchargez **`Johnson Download.exe`** (FFmpeg est inclus) et double-cliquez dessus
+3. *(Optionnel)* Clic droit → **Envoyer vers → Bureau (créer un raccourci)**
 
-> 🔐 **Vérification (optionnelle)** : le fichier `SHA256.txt` de la Release contient l'empreinte de l'exe.
-> Dans PowerShell : `Get-FileHash "Johnson Download.exe" -Algorithm SHA256`
->
-> ⚠️ L'exe n'est pas signé numériquement : Windows SmartScreen ou votre antivirus peut afficher un
-> avertissement (courant avec PyInstaller). Cliquez sur **« Informations complémentaires »** →
-> **« Exécuter quand même »**. Vous pouvez aussi lire le code source ci-dessus, ou compiler vous-même.
+> 🔐 Le fichier `SHA256.txt` de la Release contient l'empreinte de l'exe
+> (`Get-FileHash "Johnson Download.exe" -Algorithm SHA256` dans PowerShell).
+> L'exe n'est pas signé numériquement : SmartScreen ou votre antivirus peut afficher un avertissement
+> (courant avec PyInstaller) → **Informations complémentaires** → **Exécuter quand même**.
 
-### Option 2 — Depuis les sources (développeurs)
+### Option 3 — Depuis les sources (développeurs)
 
 ```bash
 git clone https://github.com/jonhsongabriel/johnson-download.git
@@ -81,9 +100,8 @@ pip install -r requirements.txt
 python johnson_download.py
 ```
 
-**Prérequis** : [Python 3.8+](https://www.python.org/downloads/).
 Pour la conversion **MP3** et la fusion vidéo+son en haute qualité, installez
-[FFmpeg](https://www.gyan.dev/ffmpeg/builds/) (dans le PATH, ou placez `ffmpeg.exe` dans le dossier `ffmpeg_bin/`).
+[FFmpeg](https://www.gyan.dev/ffmpeg/builds/) (dans le PATH, ou placez `ffmpeg.exe` dans `ffmpeg_bin/`).
 Sans FFmpeg, les vidéos sont téléchargées en fichier unique (qualité limitée) et le MP3 est indisponible.
 
 ---
@@ -126,7 +144,10 @@ johnson-download/
 ├── assets/                    # Logo et icône
 ├── ffmpeg_bin/                # (vide) placez ffmpeg.exe ici en développement
 ├── .github/workflows/release.yml   # Compile l'exe automatiquement
-├── Johnson Download.bat       # Lanceur via Python
+├── INSTALLER.bat              # Installateur (raccourci Bureau + FFmpeg)
+├── DESINSTALLER.bat           # Désinstallation
+├── creer_raccourci.ps1 • installer_ffmpeg.ps1   # Scripts utilisés par l'installateur
+├── Johnson Download.bat       # Lanceur direct via Python
 └── README.md • LICENSE • CONTRIBUTING.md
 ```
 
