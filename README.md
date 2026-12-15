@@ -261,8 +261,8 @@ votre soutien fait toute la différence : 🙏
 
 ### ☕ Offrez-moi un café
 
-[![Donate PayPal](https://img.shields.io/badge/💵_Donate-PayPal-00457C?logo=paypal&logoColor=white&style=for-the-badge)](PAYPAL_LIEN_ICI)
-[![Sponsor GitHub](https://img.shields.io/badge/❤️_Sponsor-GitHub_Sponsors-EA4AAA?logo=github&logoColor=white&style=for-the-badge)](https://github.com/sponsors)
+[![Donate PayPal](https://img.shields.io/badge/💵_Donate-PayPal-00457C?logo=paypal&logoColor=white&style=for-the-badge)](https://www.paypal.me/jonhsongabriel)
+[![Sponsor GitHub](https://img.shields.io/badge/❤️_Sponsor-GitHub_Sponsors-EA4AAA?logo=github&logoColor=white&style=for-the-badge)](https://github.com/sponsors/jonhsongabriel)
 
 **Autres moyens d'aider (gratuits !) :**
 
@@ -281,7 +281,7 @@ Distribué sous licence **MIT**. Voir [LICENSE](LICENSE) pour plus de détails.
 
 <div align="center">
 
-**Fait avec ❤️ par [Jonhson](https://github.com/)**
+**Fait avec ❤️ par [Jonhson](https://github.com/jonhsongabriel)**
 
 *Johnson Download — Téléchargez tout, simplement.* ⚡
 
