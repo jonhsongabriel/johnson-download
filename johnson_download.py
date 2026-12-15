@@ -96,8 +96,25 @@ class JohnsonDownload:
         f = tk.Frame(self.root, bg="#0f1220")
         f.pack(fill="both", expand=True, padx=18, pady=14)
 
+        # ---- Onglets : Téléchargement / Navigateur intégré ----
+        self.notebook = ttk.Notebook(f)
+        self.notebook.pack(fill="both", expand=True)
+
+        tab_dl = tk.Frame(self.notebook, bg="#0f1220")
+        tab_web = tk.Frame(self.notebook, bg="#0f1220")
+        self.notebook.add(tab_dl, text=" ⬇️ Téléchargement ")
+        self.notebook.add(tab_web, text=" 🌐 Navigateur intégré ")
+
+        self._build_download_tab(tab_dl)
+        try:
+            self._build_browser_tab(tab_web)
+        except Exception as e:
+            tk.Label(tab_web, text=f"Navigateur indisponible : {e}",
+                     fg="#8a90b0", bg="#0f1220").pack(pady=20)
+
+    def _build_download_tab(self, f):
         header = tk.Frame(f, bg="#0f1220")
-        header.pack(fill="x", pady=(0, 6))
+        header.pack(fill="x", pady=(6, 0))
         if self.logo_img is not None:
             try:
                 from PIL import Image, ImageTk
@@ -111,9 +128,100 @@ class JohnsonDownload:
         tk.Label(f, text="Vidéos • MP3 • Images • Texte • Tout type de fichier",
                  font=("Segoe UI", 10), fg="#8a90b0", bg="#0f1220").pack(anchor="w", pady=(0, 10))
 
-        url_frame = tk.Frame(f, bg="#0f1220")
-        url_frame.pack(fill="x", pady=4)
-        self.url_entry = tk.Entry(url_frame, font=("Segoe UI", 12), bg="#1b1f33",
+        # ---- Navigateur intégré ----
+    def _build_browser_tab(self, tab):
+        import tkinterweb
+
+        bar = tk.Frame(tab, bg="#0f1220")
+        bar.pack(fill="x", padx=10, pady=8)
+
+        tk.Button(bar, text="◀", command=lambda: self.browser.back(),
+                  bg="#1b1f33", fg="white", relief="flat", width=3,
+                  font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 4))
+        tk.Button(bar, text="▶", command=lambda: self.browser.forward(),
+                  bg="#1b1f33", fg="white", relief="flat", width=3,
+                  font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 4))
+        tk.Button(bar, text="⟳", command=lambda: self.browser.reload(),
+                  bg="#1b1f33", fg="white", relief="flat", width=3,
+                  font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 4))
+
+        self.web_entry = tk.Entry(bar, font=("Segoe UI", 11), bg="#1b1f33",
+                                  fg="white", insertbackground="white",
+                                  relief="flat", highlightthickness=1,
+                                  highlightbackground="#4f7cff",
+                                  highlightcolor="#4f7cff")
+        self.web_entry.pack(side="left", fill="x", expand=True, ipady=6, padx=4)
+        self.web_entry.bind("<Return>", lambda e: self.web_go())
+
+        tk.Button(bar, text="Aller", command=self.web_go,
+                  bg="#4f7cff", fg="white", relief="flat", padx=14,
+                  font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 4))
+        tk.Button(bar, text="⬇️ Télécharger cette page", command=self.web_download_current,
+                  bg="#2ecc71", fg="white", relief="flat", padx=10,
+                  font=("Segoe UI", 10, "bold")).pack(side="left")
+
+        # Raccourcis sites populaires
+        quick = tk.Frame(tab, bg="#0f1220")
+        quick.pack(fill="x", padx=10)
+        tk.Label(quick, text="Accès rapide :", font=("Segoe UI", 9),
+                 fg="#8a90b0", bg="#0f1220").pack(side="left")
+        for name, url in [("Google", "https://www.google.com"),
+                          ("YouTube", "https://www.youtube.com"),
+                          ("Facebook", "https://www.facebook.com"),
+                          ("TikTok", "https://www.tiktok.com"),
+                          ("X", "https://x.com")]:
+            tk.Button(quick, text=name, bg="#1b1f33", fg="#c8ccf0", relief="flat",
+                      padx=8, font=("Segoe UI", 9),
+                      command=lambda u=url: self.web_navigate(u)).pack(side="left", padx=3)
+
+        self.browser = tkinterweb.HtmlFrame(tab, messages_enabled=False)
+        self.browser.pack(fill="both", expand=True, padx=10, pady=(6, 10))
+        self.browser.on_link_click(self._on_web_link)
+        self.browser.load_html("<h2 style='font-family:Segoe UI'>🌐 Chargez un site avec la barre ci-dessus.</h2>")
+
+    def web_normalize(self, text):
+        text = text.strip()
+        if not text:
+            return None
+        if text.startswith("http://") or text.startswith("https://"):
+            return text
+        if " " not in text and "." in text:
+            return "https://" + text
+        return "https://www.google.com/search?q=" + text.replace(" ", "+")
+
+    def web_go(self):
+        url = self.web_normalize(self.web_entry.get())
+        if url:
+            self.web_navigate(url)
+
+    def web_navigate(self, url):
+        self.web_entry.delete(0, "end")
+        self.web_entry.insert(0, url)
+        self.notebook.select(1)
+        try:
+            self.browser.load_url(url)
+        except Exception as e:
+            self.log(f"Erreur navigateur : {e}")
+
+    def _on_web_link(self, url):
+        # Met à jour la barre d'adresse quand l'utilisateur clique sur un lien
+        if url:
+            self.web_entry.delete(0, "end")
+            self.web_entry.insert(0, url)
+
+    def web_download_current(self):
+        url = self.web_entry.get().strip()
+        if not url:
+            messagebox.showwarning(APP_NAME, "Naviguez d'abord vers une page.")
+            return
+        self.notebook.select(0)
+        self.url_entry.delete(0, "end")
+        self.url_entry.insert(0, url)
+        self.start_download()
+
+        self.url_frame = tk.Frame(f, bg="#0f1220")
+        self.url_frame.pack(fill="x", pady=4)
+        self.url_entry = tk.Entry(self.url_frame, font=("Segoe UI", 12), bg="#1b1f33",
                                   fg="white", insertbackground="white",
                                   relief="flat", highlightthickness=1,
                                   highlightbackground="#4f7cff", highlightcolor="#4f7cff")
@@ -121,7 +229,7 @@ class JohnsonDownload:
         self.url_entry.insert(0, "")
         self.url_entry.bind("<Return>", lambda e: self.start_download())
 
-        btn_paste = ttk.Button(url_frame, text="📋 Coller", command=self.paste_clipboard)
+        btn_paste = ttk.Button(self.url_frame, text="📋 Coller", command=self.paste_clipboard)
         btn_paste.pack(side="left", padx=(8, 0))
 
         opt_frame = tk.Frame(f, bg="#0f1220")

@@ -46,6 +46,14 @@ de télécharger **tous types de contenus** à partir d'un simple lien copié :
 | 📄 Documents | Téléchargement HTTP | `.pdf`, `.txt`, `.docx`… |
 | 📦 Archives / logiciels | Téléchargement HTTP | `.zip`, `.exe`, `.apk`… |
 
+### 🌐 Nouveau : Navigateur intégré
+
+L'application contient désormais un **navigateur web intégré** (onglet « Navigateur intégré ») :
+- 🔍 **Barre de recherche** : tapez une recherche Google ou une URL directement dans l'app
+- ⚡ **Accès rapide** : Google, YouTube, Facebook, TikTok, X en un clic
+- 🧭 Boutons **Précédent / Suivant / Actualiser** comme un vrai navigateur
+- ⬇️ **Bouton « Télécharger cette page »** : envoie automatiquement l'URL courante vers le module de téléchargement — plus besoin de copier/coller !
+
 L'application est livrée avec **FFmpeg intégré** : aucun logiciel supplémentaire à installer.
 
 ---
@@ -53,6 +61,7 @@ L'application est livrée avec **FFmpeg intégré** : aucun logiciel supplément
 ## ✨ Fonctionnalités
 
 - ✅ **Détection automatique** du type de lien (vidéo, audio, fichier direct)
+- ✅ **🌐 Navigateur intégré** : cherchez sur Google/Facebook/TikTok directement dans l'app, puis téléchargez sans copier-coller
 - ✅ **Bouton « Coller »** — récupère le lien directement depuis votre presse-papiers
 - ✅ **Barre de progression en temps réel** avec vitesse de téléchargement
 - ✅ **Choix de la qualité vidéo** : 720p, 1080p ou meilleure disponible
@@ -180,7 +189,7 @@ Pour les liens **directs** (se terminant par `.jpg`, `.mp3`, `.pdf`, `.zip`…),
 
 ```
 johnson-download/
-├── johnson_download.py      # Code source principal (Python + Tkinter)
+├── johnson_download.py      # Code source principal (Python + Tkinter + navigateur intégré)
 ├── assets/
 │   ├── gj-menu-icon.png     # Logo de l'application
 │   └── johnson.ico          # Icône Windows (générée depuis le logo)
