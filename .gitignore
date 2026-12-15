@@ -3,6 +3,10 @@ build/
 dist/
 *.spec
 
+# FFmpeg : fourni dans les Releases, pas dans le dépôt (87 Mo)
+ffmpeg_bin/*
+!ffmpeg_bin/.gitkeep
+
 # Python
 __pycache__/
 *.py[cod]

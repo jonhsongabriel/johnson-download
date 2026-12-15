@@ -1,21 +1,25 @@
 # -*- coding: utf-8 -*-
 """
 Johnson Download — Téléchargeur universel
-Vidéos, MP3, images, texte, et tout type de fichier depuis un lien copié.
+Deux onglets simples :
+  1. Télécharger : collez un lien (vidéo, MP3, image, document, archive...)
+  2. Rechercher  : tapez un mot-clé, choisissez un résultat, téléchargez.
 """
 
 import os
 import re
-import threading
-import subprocess
+import shutil
 import sys
+import threading
+import webbrowser
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
+from urllib.parse import unquote, urlparse
 
 try:
     import requests
 except ImportError:
-    print("Installez: pip install requests")
+    print("Installez : pip install requests")
     sys.exit(1)
 
 try:
@@ -24,15 +28,62 @@ try:
 except ImportError:
     HAS_YTDLP = False
 
+# ---------------------------------------------------------------- Constantes
 APP_NAME = "Johnson Download"
+APP_VERSION = "2.0.0"
+
+PAYPAL_URL = "https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com"
+SPONSOR_URL = "https://github.com/sponsors/jonhsongabriel"
+MVOLA_NUMBER = "034 37 371 79"
+MVOLA_NAME = "RATSIMBAHERISON Jonhson"
+
+BG = "#0f1220"
+CARD = "#1b1f33"
+ACCENT = "#4f7cff"
+ACCENT_HOVER = "#3a63d8"
+TEXT = "#e8ebff"
+MUTED = "#8a90b0"
+GREEN = "#2ecc71"
+RED = "#ff6b6b"
+PINK = "#e84a8a"
+
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
-ICON_PATH = os.path.join(BASE_DIR, "assets", "gj-menu-icon.png")
+APP_DIR = (os.path.dirname(os.path.abspath(sys.argv[0]))
+           if getattr(sys, "frozen", False)
+           else os.path.dirname(os.path.abspath(__file__)))
+ICON_PNG = os.path.join(BASE_DIR, "assets", "gj-menu-icon.png")
+ICON_ICO = os.path.join(BASE_DIR, "assets", "johnson.ico")
 DEFAULT_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "Johnson Download")
 
-APP_DIR = os.path.dirname(os.path.abspath(sys.argv[0])) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__))
+SEARCH_COUNT = 15
+SEARCH_SOURCES = {"YouTube": "ytsearch", "SoundCloud": "scsearch"}
 
+FMT_AUTO = "Détection automatique"
+FMT_BEST = "Vidéo (meilleure qualité)"
+FMT_1080 = "Vidéo 1080p"
+FMT_720 = "Vidéo 720p"
+FMT_MP3 = "MP3 (audio seulement)"
+FMT_DIRECT = "Fichier direct (image, zip, texte...)"
+FORMATS_LINK = [FMT_AUTO, FMT_BEST, FMT_1080, FMT_720, FMT_MP3, FMT_DIRECT]
+FORMATS_SEARCH = [FMT_BEST, FMT_1080, FMT_720, FMT_MP3]
+
+DIRECT_EXT = (
+    ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg", ".ico",
+    ".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".wma",
+    ".mp4", ".mkv", ".avi", ".mov", ".webm", ".flv",
+    ".pdf", ".txt", ".doc", ".docx", ".xls", ".xlsx", ".pptx",
+    ".zip", ".rar", ".7z", ".tar", ".gz", ".iso", ".exe", ".apk",
+    ".csv", ".json", ".xml",
+)
+
+VIDEO_SITES = ("youtube.com", "youtu.be", "tiktok.com", "instagram.com",
+               "facebook.com", "fb.watch", "twitter.com", "x.com", "vimeo.com",
+               "dailymotion.com", "twitch.tv", "soundcloud.com")
+
+
+# ------------------------------------------------------------------ Outils
 def find_ffmpeg():
-    """Cherche ffmpeg.exe à côté de l'app, dans le bundle, ou dans le PATH."""
+    """Cherche ffmpeg à côté de l'app, dans le bundle PyInstaller ou dans le PATH."""
     candidates = [
         os.path.join(BASE_DIR, "ffmpeg.exe"),
         os.path.join(APP_DIR, "ffmpeg.exe"),
@@ -42,241 +93,341 @@ def find_ffmpeg():
     for c in candidates:
         if os.path.isfile(c):
             return c
-    return "ffmpeg"
-
-# Extensions de fichiers directs courants
-DIRECT_EXT = (
-    ".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg", ".ico",
-    ".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".wma",
-    ".mp4", ".mkv", ".avi", ".mov", ".webm", ".flv",
-    ".pdf", ".txt", ".doc", ".docx", ".xls", ".xlsx", ".pptx",
-    ".zip", ".rar", ".7z", ".tar", ".gz", ".iso", ".exe", ".apk", ".csv", ".json", ".xml", ".html",
-)
-
-VIDEO_SITES = ("youtube.com", "youtu.be", "tiktok.com", "instagram.com",
-               "facebook.com", "twitter.com", "x.com", "vimeo.com",
-               "dailymotion.com", "twitch.tv", "soundcloud.com")
+    return shutil.which("ffmpeg")
 
 
+def is_direct_url(url):
+    """Vrai si le lien pointe directement vers un fichier (image, pdf, zip...)."""
+    parsed = urlparse(url)
+    ext = os.path.splitext(parsed.path.lower())[1]
+    on_video_site = any(s in parsed.netloc.lower() for s in VIDEO_SITES)
+    return ext in DIRECT_EXT and not on_video_site
+
+
+def safe_filename(name):
+    """Nettoie un nom de fichier venant d'Internet (anti « ../ » et caractères interdits)."""
+    name = unquote(name or "").strip().replace("\\", "/").split("/")[-1]
+    name = re.sub(r'[<>:"|?*\x00-\x1f]', "_", name).strip(". ")
+    return name[:180] or "fichier_telecharge"
+
+
+def format_duration(seconds):
+    if not seconds:
+        return ""
+    seconds = int(seconds)
+    h, rem = divmod(seconds, 3600)
+    m, s = divmod(rem, 60)
+    return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
+
+
+def normalize_url(text):
+    text = text.strip()
+    if not text:
+        return ""
+    if not re.match(r"^(https?|ftp)://", text, re.I):
+        text = "https://" + text
+    return text
+
+
+def build_ytdlp_opts(fmt, outdir, ffmpeg_path, hook):
+    """Options yt-dlp selon le format choisi."""
+    opts = {
+        "outtmpl": os.path.join(outdir, "%(title).150s.%(ext)s"),
+        "progress_hooks": [hook],
+        "noplaylist": True,
+        "windowsfilenames": True,
+        "quiet": True,
+        "no_warnings": True,
+    }
+    if ffmpeg_path:
+        opts["ffmpeg_location"] = ffmpeg_path
+    if fmt == FMT_MP3:
+        opts["format"] = "bestaudio/best"
+        opts["postprocessors"] = [{"key": "FFmpegExtractAudio",
+                                   "preferredcodec": "mp3",
+                                   "preferredquality": "192"}]
+        return opts
+    height = {FMT_1080: 1080, FMT_720: 720}.get(fmt)
+    if ffmpeg_path:
+        if height:
+            opts["format"] = (f"bestvideo[height<={height}]+bestaudio/"
+                              f"best[height<={height}]/best")
+        else:
+            opts["format"] = "bestvideo+bestaudio/best"
+        opts["merge_output_format"] = "mp4"
+    else:  # sans FFmpeg on ne peut pas fusionner image + son : fichier unique
+        opts["format"] = f"best[height<={height}]/best" if height else "best"
+    return opts
+
+
+# --------------------------------------------------------------- Application
 class JohnsonDownload:
     def __init__(self, root):
         self.root = root
-        self.root.title(APP_NAME)
-        self.root.geometry("700x520")
-        self.root.minsize(620, 480)
-        self.root.configure(bg="#0f1220")
+        self.root.title(f"{APP_NAME} {APP_VERSION}")
+        self.root.geometry("780x700")
+        self.root.minsize(700, 620)
+        self.root.configure(bg=BG)
+
+        self.logo_img = None
         try:
-            self.logo_img = tk.PhotoImage(file=ICON_PATH)
+            self.logo_img = tk.PhotoImage(file=ICON_PNG)
             self.root.iconphoto(True, self.logo_img)
         except tk.TclError:
-            self.logo_img = None
+            pass
+        if os.name == "nt":
+            try:
+                self.root.iconbitmap(ICON_ICO)
+            except tk.TclError:
+                pass
 
         self.download_dir = DEFAULT_DIR
         os.makedirs(self.download_dir, exist_ok=True)
         self.cancel_flag = False
+        self.busy = False
+        self.search_results = []
+        self.action_buttons = []
 
         self._build_styles()
         self._build_ui()
+        self.root.bind("<FocusIn>", self._on_focus)
 
-    # ---------------- UI ----------------
+    # ------------------------------------------------------------ Styles / UI
     def _build_styles(self):
-        style = ttk.Style()
+        s = ttk.Style()
         try:
-            style.theme_use("clam")
+            s.theme_use("clam")
         except tk.TclError:
             pass
-        style.configure("TButton", font=("Segoe UI", 10, "bold"), padding=8)
-        style.configure("Accent.TButton", background="#4f7cff", foreground="white")
-        style.map("Accent.TButton", background=[("active", "#3a63d8")])
-        style.configure("TCombobox", font=("Segoe UI", 11), padding=6)
-        style.configure("Horizontal.TProgressbar", troughcolor="#1b1f33",
-                        background="#4f7cff", thickness=14)
+        s.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(0, 0, 0, 0),
+                    bordercolor=BG, lightcolor=BG, darkcolor=BG)
+        s.configure("TNotebook.Tab", background=CARD, foreground=MUTED,
+                    padding=(22, 10), font=("Segoe UI", 11, "bold"), borderwidth=0,
+                    bordercolor=BG, lightcolor=CARD, darkcolor=CARD)
+        s.map("TNotebook.Tab",
+              background=[("selected", ACCENT)],
+              foreground=[("selected", "white")])
+        s.configure("TCombobox", fieldbackground=CARD, background=CARD,
+                    foreground=TEXT, arrowcolor=TEXT, padding=6,
+                    bordercolor="#2b3050", lightcolor=CARD, darkcolor=CARD)
+        s.map("TCombobox", fieldbackground=[("readonly", CARD)],
+              foreground=[("readonly", TEXT)])
+        self.root.option_add("*TCombobox*Listbox.background", CARD)
+        self.root.option_add("*TCombobox*Listbox.foreground", TEXT)
+        s.configure("Horizontal.TProgressbar", troughcolor=CARD,
+                    background=ACCENT, bordercolor=CARD, thickness=12)
+        s.configure("Treeview", background=CARD, fieldbackground=CARD,
+                    foreground=TEXT, rowheight=30, borderwidth=0,
+                    font=("Segoe UI", 10), bordercolor=CARD,
+                    lightcolor=CARD, darkcolor=CARD)
+        s.map("Treeview", background=[("selected", ACCENT)],
+              foreground=[("selected", "white")])
+        s.configure("Treeview.Heading", background=BG, foreground=MUTED,
+                    font=("Segoe UI", 9, "bold"), borderwidth=0, padding=6)
+        s.map("Treeview.Heading", background=[("active", BG)])
+        s.configure("Vertical.TScrollbar", background="#2b3050", troughcolor=CARD,
+                    bordercolor=CARD, lightcolor="#2b3050", darkcolor="#2b3050",
+                    arrowcolor=MUTED)
+
+    def _button(self, parent, text, command, bg=CARD, fg=TEXT, hover=None,
+                font=("Segoe UI", 10, "bold"), padx=14, pady=8, action=False):
+        hover = hover or ACCENT_HOVER
+        b = tk.Button(parent, text=text, command=command, bg=bg, fg=fg,
+                      activebackground=hover, activeforeground="white",
+                      disabledforeground="#5a607f", relief="flat", bd=0,
+                      highlightthickness=0,
+                      cursor="hand2", font=font, padx=padx, pady=pady)
+        b.bind("<Enter>", lambda e: b["state"] == "normal" and b.config(bg=hover))
+        b.bind("<Leave>", lambda e: b["state"] == "normal" and b.config(bg=bg))
+        if action:
+            self.action_buttons.append(b)
+        return b
+
+    def _entry(self, parent, font=("Segoe UI", 12)):
+        return tk.Entry(parent, font=font, bg=CARD, fg=TEXT, insertbackground=TEXT,
+                        relief="flat", highlightthickness=1,
+                        highlightbackground="#2b3050", highlightcolor=ACCENT)
+
+    def _label(self, parent, text, size=10, bold=False, color=TEXT, **kw):
+        return tk.Label(parent, text=text, bg=BG, fg=color,
+                        font=("Segoe UI", size, "bold" if bold else "normal"), **kw)
 
     def _build_ui(self):
-        f = tk.Frame(self.root, bg="#0f1220")
-        f.pack(fill="both", expand=True, padx=18, pady=14)
+        outer = tk.Frame(self.root, bg=BG)
+        outer.pack(fill="both", expand=True, padx=18, pady=14)
 
-        # ---- Onglets : Téléchargement / Navigateur intégré ----
-        self.notebook = ttk.Notebook(f)
-        self.notebook.pack(fill="both", expand=True)
-
-        tab_dl = tk.Frame(self.notebook, bg="#0f1220")
-        tab_web = tk.Frame(self.notebook, bg="#0f1220")
-        self.notebook.add(tab_dl, text=" ⬇️ Téléchargement ")
-        self.notebook.add(tab_web, text=" 🌐 Navigateur intégré ")
-
-        self._build_download_tab(tab_dl)
-        try:
-            self._build_browser_tab(tab_web)
-        except Exception as e:
-            tk.Label(tab_web, text=f"Navigateur indisponible : {e}",
-                     fg="#8a90b0", bg="#0f1220").pack(pady=20)
-
-    def _build_download_tab(self, f):
-        header = tk.Frame(f, bg="#0f1220")
-        header.pack(fill="x", pady=(6, 0))
+        # --- En-tête
+        header = tk.Frame(outer, bg=BG)
+        header.pack(fill="x", pady=(0, 10))
         if self.logo_img is not None:
-            try:
-                from PIL import Image, ImageTk
-                logo = Image.open(ICON_PATH).resize((52, 52), Image.LANCZOS)
-                self._logo_tk = ImageTk.PhotoImage(logo)
-                tk.Label(header, image=self._logo_tk, bg="#0f1220").pack(side="left", padx=(0, 10))
-            except Exception:
-                pass
-        tk.Label(header, text="⚡ Johnson Download", font=("Segoe UI", 22, "bold"),
-                 fg="#4f7cff", bg="#0f1220").pack(side="left")
-        tk.Label(f, text="Vidéos • MP3 • Images • Texte • Tout type de fichier",
-                 font=("Segoe UI", 10), fg="#8a90b0", bg="#0f1220").pack(anchor="w", pady=(0, 10))
+            tk.Label(header, image=self.logo_img, bg=BG).pack(side="left", padx=(0, 10))
+        titles = tk.Frame(header, bg=BG)
+        titles.pack(side="left")
+        self._label(titles, "Johnson Download", 20, True, ACCENT).pack(anchor="w")
+        self._label(titles, "Vidéos • MP3 • Images • Documents • Archives",
+                    9, color=MUTED).pack(anchor="w")
+        self._button(header, "💖 Soutenir", self.show_support, bg=PINK,
+                     fg="white", hover="#c93a74", padx=12, pady=6).pack(side="right")
 
-        # ---- Navigateur intégré ----
-    def _build_browser_tab(self, tab):
-        import tkinterweb
+        # --- Pied de page (créé avant les onglets pour garder sa place)
+        footer = tk.Frame(outer, bg=BG)
+        footer.pack(side="bottom", fill="x", pady=(10, 0))
 
-        bar = tk.Frame(tab, bg="#0f1220")
-        bar.pack(fill="x", padx=10, pady=8)
+        dest = tk.Frame(footer, bg=BG)
+        dest.pack(fill="x")
+        self.dir_label = self._label(dest, "", 9, color=MUTED, anchor="w", justify="left")
+        self.dir_label.pack(side="left", fill="x", expand=True)
+        self._button(dest, "Ouvrir", self.open_dir, padx=10, pady=3,
+                     font=("Segoe UI", 9)).pack(side="right", padx=(6, 0))
+        self._button(dest, "📂 Changer", self.choose_dir, padx=10, pady=3,
+                     font=("Segoe UI", 9)).pack(side="right")
+        self._refresh_dir_label()
 
-        tk.Button(bar, text="◀", command=lambda: self.browser.back(),
-                  bg="#1b1f33", fg="white", relief="flat", width=3,
-                  font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 4))
-        tk.Button(bar, text="▶", command=lambda: self.browser.forward(),
-                  bg="#1b1f33", fg="white", relief="flat", width=3,
-                  font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 4))
-        tk.Button(bar, text="⟳", command=lambda: self.browser.reload(),
-                  bg="#1b1f33", fg="white", relief="flat", width=3,
-                  font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 4))
+        self.progress = ttk.Progressbar(footer, mode="determinate", maximum=100)
+        self.progress.pack(fill="x", pady=(8, 4))
 
-        self.web_entry = tk.Entry(bar, font=("Segoe UI", 11), bg="#1b1f33",
-                                  fg="white", insertbackground="white",
-                                  relief="flat", highlightthickness=1,
-                                  highlightbackground="#4f7cff",
-                                  highlightcolor="#4f7cff")
-        self.web_entry.pack(side="left", fill="x", expand=True, ipady=6, padx=4)
-        self.web_entry.bind("<Return>", lambda e: self.web_go())
+        status_row = tk.Frame(footer, bg=BG)
+        status_row.pack(fill="x")
+        self.cancel_btn = self._button(status_row, "✋ Annuler", self.cancel_download,
+                                       padx=10, pady=3, font=("Segoe UI", 9))
+        self.cancel_btn.pack(side="right")
+        self.cancel_btn.config(state="disabled")
+        self.status_label = self._label(status_row, "Prêt.", 10, color=MUTED,
+                                        anchor="w", justify="left", wraplength=560)
+        self.status_label.pack(side="left", fill="x", expand=True)
 
-        tk.Button(bar, text="Aller", command=self.web_go,
-                  bg="#4f7cff", fg="white", relief="flat", padx=14,
-                  font=("Segoe UI", 10, "bold")).pack(side="left", padx=(0, 4))
-        tk.Button(bar, text="⬇️ Télécharger cette page", command=self.web_download_current,
-                  bg="#2ecc71", fg="white", relief="flat", padx=10,
-                  font=("Segoe UI", 10, "bold")).pack(side="left")
+        self.log_text = tk.Text(footer, height=4, bg=CARD, fg="#c8ccf0", relief="flat",
+                                font=("Consolas", 9), state="disabled", bd=0,
+                                highlightthickness=0, padx=8, pady=6)
+        self.log_text.pack(fill="x", pady=(6, 0))
 
-        # Raccourcis sites populaires
-        quick = tk.Frame(tab, bg="#0f1220")
-        quick.pack(fill="x", padx=10)
-        tk.Label(quick, text="Accès rapide :", font=("Segoe UI", 9),
-                 fg="#8a90b0", bg="#0f1220").pack(side="left")
-        for name, url in [("Google", "https://www.google.com"),
-                          ("YouTube", "https://www.youtube.com"),
-                          ("Facebook", "https://www.facebook.com"),
-                          ("TikTok", "https://www.tiktok.com"),
-                          ("X", "https://x.com")]:
-            tk.Button(quick, text=name, bg="#1b1f33", fg="#c8ccf0", relief="flat",
-                      padx=8, font=("Segoe UI", 9),
-                      command=lambda u=url: self.web_navigate(u)).pack(side="left", padx=3)
+        # --- Onglets
+        self.notebook = ttk.Notebook(outer)
+        self.notebook.pack(fill="both", expand=True)
+        tab_dl = tk.Frame(self.notebook, bg=BG)
+        tab_search = tk.Frame(self.notebook, bg=BG)
+        self.notebook.add(tab_dl, text="⬇️  Télécharger un lien")
+        self.notebook.add(tab_search, text="🔍  Rechercher")
+        self._build_download_tab(tab_dl)
+        self._build_search_tab(tab_search)
 
-        self.browser = tkinterweb.HtmlFrame(tab, messages_enabled=False)
-        self.browser.pack(fill="both", expand=True, padx=10, pady=(6, 10))
-        self.browser.on_link_click(self._on_web_link)
-        self.browser.load_html("<h2 style='font-family:Segoe UI'>🌐 Chargez un site avec la barre ci-dessus.</h2>")
+    # ---- Onglet 1 : coller un lien
+    def _build_download_tab(self, tab):
+        pad = tk.Frame(tab, bg=BG)
+        pad.pack(fill="both", expand=True, padx=4, pady=18)
 
-    def web_normalize(self, text):
-        text = text.strip()
-        if not text:
-            return None
-        if text.startswith("http://") or text.startswith("https://"):
-            return text
-        if " " not in text and "." in text:
-            return "https://" + text
-        return "https://www.google.com/search?q=" + text.replace(" ", "+")
+        self._label(pad, "1.  Collez le lien", 11, True).pack(anchor="w")
+        row = tk.Frame(pad, bg=BG)
+        row.pack(fill="x", pady=(6, 16))
+        self.url_entry = self._entry(row)
+        self.url_entry.pack(side="left", fill="x", expand=True, ipady=9)
+        self.url_entry.bind("<Return>", lambda e: self.start_link_download())
+        self._button(row, "📋 Coller", self.paste_clipboard).pack(side="left", padx=(8, 0))
 
-    def web_go(self):
-        url = self.web_normalize(self.web_entry.get())
-        if url:
-            self.web_navigate(url)
+        self._label(pad, "2.  Choisissez le format", 11, True).pack(anchor="w")
+        self.format_var = tk.StringVar(value=FMT_AUTO)
+        ttk.Combobox(pad, textvariable=self.format_var, values=FORMATS_LINK,
+                     state="readonly", font=("Segoe UI", 11)).pack(fill="x", pady=(6, 18))
 
-    def web_navigate(self, url):
-        self.web_entry.delete(0, "end")
-        self.web_entry.insert(0, url)
-        self.notebook.select(1)
-        try:
-            self.browser.load_url(url)
-        except Exception as e:
-            self.log(f"Erreur navigateur : {e}")
+        self.dl_btn = self._button(pad, "⬇️   TÉLÉCHARGER", self.start_link_download,
+                                   bg=ACCENT, fg="white", font=("Segoe UI", 13, "bold"),
+                                   pady=12, action=True)
+        self.dl_btn.pack(fill="x")
 
-    def _on_web_link(self, url):
-        # Met à jour la barre d'adresse quand l'utilisateur clique sur un lien
-        if url:
-            self.web_entry.delete(0, "end")
-            self.web_entry.insert(0, url)
+        self._label(pad, "Fonctionne avec YouTube, TikTok, Facebook, Instagram, X…\n"
+                         "et avec les liens directs (image, PDF, ZIP, APK…).",
+                    9, color=MUTED, justify="left").pack(anchor="w", pady=(14, 0))
 
-    def web_download_current(self):
-        url = self.web_entry.get().strip()
-        if not url:
-            messagebox.showwarning(APP_NAME, "Naviguez d'abord vers une page.")
-            return
-        self.notebook.select(0)
-        self.url_entry.delete(0, "end")
-        self.url_entry.insert(0, url)
-        self.start_download()
+    # ---- Onglet 2 : recherche réelle
+    def _build_search_tab(self, tab):
+        pad = tk.Frame(tab, bg=BG)
+        pad.pack(fill="both", expand=True, padx=4, pady=18)
 
-        self.url_frame = tk.Frame(f, bg="#0f1220")
-        self.url_frame.pack(fill="x", pady=4)
-        self.url_entry = tk.Entry(self.url_frame, font=("Segoe UI", 12), bg="#1b1f33",
-                                  fg="white", insertbackground="white",
-                                  relief="flat", highlightthickness=1,
-                                  highlightbackground="#4f7cff", highlightcolor="#4f7cff")
-        self.url_entry.pack(side="left", fill="x", expand=True, ipady=8)
-        self.url_entry.insert(0, "")
-        self.url_entry.bind("<Return>", lambda e: self.start_download())
+        row = tk.Frame(pad, bg=BG)
+        row.pack(fill="x")
+        self.search_entry = self._entry(row)
+        self.search_entry.pack(side="left", fill="x", expand=True, ipady=9)
+        self.search_entry.bind("<Return>", lambda e: self.start_search())
+        self.source_var = tk.StringVar(value="YouTube")
+        ttk.Combobox(row, textvariable=self.source_var, values=list(SEARCH_SOURCES),
+                     state="readonly", width=11, font=("Segoe UI", 10)).pack(side="left", padx=(8, 0))
+        self.search_btn = self._button(row, "🔍 Rechercher", self.start_search,
+                                       bg=ACCENT, fg="white", action=True)
+        self.search_btn.pack(side="left", padx=(8, 0))
 
-        btn_paste = ttk.Button(self.url_frame, text="📋 Coller", command=self.paste_clipboard)
-        btn_paste.pack(side="left", padx=(8, 0))
+        self.results_info = self._label(pad, "Tapez un mot-clé (ex. : nom d'une chanson, d'un clip, d'un tuto).",
+                                        9, color=MUTED)
+        self.results_info.pack(anchor="w", pady=(8, 4))
 
-        opt_frame = tk.Frame(f, bg="#0f1220")
-        opt_frame.pack(fill="x", pady=10)
+        bottom = tk.Frame(pad, bg=BG)
+        bottom.pack(side="bottom", fill="x", pady=(10, 0))
+        self.search_format_var = tk.StringVar(value=FMT_BEST)
+        ttk.Combobox(bottom, textvariable=self.search_format_var, values=FORMATS_SEARCH,
+                     state="readonly", width=24, font=("Segoe UI", 10)).pack(side="left")
+        self.sel_btn = self._button(bottom, "⬇️  Télécharger la sélection",
+                                    self.download_selected, bg=GREEN, fg="white",
+                                    hover="#27ae60", action=True)
+        self.sel_btn.pack(side="right")
 
-        tk.Label(opt_frame, text="Format :", font=("Segoe UI", 10),
-                 fg="#8a90b0", bg="#0f1220").pack(side="left")
-        self.format_var = tk.StringVar(value="Détection automatique")
-        self.format_combo = ttk.Combobox(opt_frame, textvariable=self.format_var, width=28,
-                                         values=["Détection automatique", "Vidéo (meilleure qualité)",
-                                                 "MP3 (audio seulement)", "Vidéo 1080p", "Vidéo 720p",
-                                                 "Fichier direct (image, zip, texte...)"],
-                                         state="readonly")
-        self.format_combo.pack(side="left", padx=(6, 16))
+        table = tk.Frame(pad, bg=CARD)
+        table.pack(fill="both", expand=True)
+        self.tree = ttk.Treeview(table, columns=("title", "channel", "duration"),
+                                 show="headings", selectmode="browse", height=6)
+        self.tree.heading("title", text="Titre")
+        self.tree.heading("channel", text="Chaîne / Artiste")
+        self.tree.heading("duration", text="Durée")
+        self.tree.column("title", width=340, anchor="w")
+        self.tree.column("channel", width=150, anchor="w")
+        self.tree.column("duration", width=70, anchor="center", stretch=False)
+        sb = ttk.Scrollbar(table, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=sb.set)
+        self.tree.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        self.tree.bind("<Double-1>", lambda e: self.download_selected())
 
-        tk.Button(opt_frame, text="📂 Dossier...", command=self.choose_dir,
-                  bg="#1b1f33", fg="white", relief="flat", padx=10, pady=5,
-                  font=("Segoe UI", 9)).pack(side="left")
 
-        self.dir_label = tk.Label(f, text=f"📁 Destination : {self.download_dir}",
-                                  font=("Segoe UI", 9), fg="#6a7090", bg="#0f1220", wraplength=660,
-                                  justify="left", anchor="w")
-        self.dir_label.pack(fill="x")
+    # ---------------------------------------------------------------- Support
+    def show_support(self):
+        win = tk.Toplevel(self.root)
+        win.title("Soutenir Johnson Download")
+        win.configure(bg=BG)
+        win.resizable(False, False)
+        win.transient(self.root)
+        box = tk.Frame(win, bg=BG)
+        box.pack(padx=28, pady=22)
+        self._label(box, "💖 Merci de soutenir le projet !", 15, True).pack()
+        self._label(box, "Johnson Download est gratuit et le restera.\n"
+                         "Votre don finance les mises à jour et les corrections.",
+                    10, color=MUTED, justify="center").pack(pady=(6, 16))
 
-        self.dl_btn = ttk.Button(f, text="⬇️  TÉLÉCHARGER", style="Accent.TButton",
-                                 command=self.start_download)
-        self.dl_btn.pack(fill="x", pady=12, ipady=6)
+        card = tk.Frame(box, bg=CARD)
+        card.pack(fill="x", pady=4)
+        tk.Label(card, text="🟡  MVola (Madagascar)", bg=CARD, fg=TEXT,
+                 font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=14, pady=(10, 0))
+        tk.Label(card, text=MVOLA_NUMBER, bg=CARD, fg=ACCENT,
+                 font=("Segoe UI", 18, "bold")).pack(anchor="w", padx=14)
+        tk.Label(card, text=MVOLA_NAME, bg=CARD, fg=MUTED,
+                 font=("Segoe UI", 9)).pack(anchor="w", padx=14)
+        copied = tk.Label(card, text="", bg=CARD, fg=GREEN, font=("Segoe UI", 9))
 
-        self.cancel_btn = ttk.Button(f, text="✋ Annuler", command=self.cancel_download,
-                                     state="disabled")
-        self.cancel_btn.pack(fill="x", pady=(0, 8))
+        def copy_number():
+            self.root.clipboard_clear()
+            self.root.clipboard_append(MVOLA_NUMBER.replace(" ", ""))
+            copied.config(text="Numéro copié ✔")
+        self._button(card, "Copier le numéro", copy_number, padx=10, pady=4,
+                     font=("Segoe UI", 9)).pack(anchor="w", padx=14, pady=(8, 2))
+        copied.pack(anchor="w", padx=14, pady=(0, 10))
 
-        self.progress = ttk.Progressbar(f, mode="determinate", maximum=100)
-        self.progress.pack(fill="x", pady=(0, 4))
+        self._button(box, "💵  Don par PayPal", lambda: webbrowser.open(PAYPAL_URL),
+                     bg="#00457C", hover="#003864", fg="white").pack(fill="x", pady=(10, 4))
+        self._button(box, "❤️  GitHub Sponsors", lambda: webbrowser.open(SPONSOR_URL),
+                     bg="#EA4AAA", hover="#c93a8f", fg="white").pack(fill="x", pady=4)
+        self._button(box, "Fermer", win.destroy, padx=10).pack(pady=(12, 0))
 
-        self.status_label = tk.Label(f, text="Prêt. Collez un lien puis cliquez sur Télécharger.",
-                                     font=("Segoe UI", 10), fg="#8a90b0", bg="#0f1220",
-                                     wraplength=660, justify="left", anchor="w")
-        self.status_label.pack(fill="x")
+    # ---------------------------------------------------------------- Helpers
+    def _refresh_dir_label(self):
+        self.dir_label.config(text=f"📁 {self.download_dir}")
 
-        log_frame = tk.Frame(f, bg="#1b1f33")
-        log_frame.pack(fill="both", expand=True, pady=(8, 0))
-        self.log_text = tk.Text(log_frame, height=10, bg="#1b1f33", fg="#c8ccf0",
-                                relief="flat", font=("Consolas", 9), state="disabled")
-        self.log_text.pack(fill="both", expand=True)
-
-    # ---------------- Helpers ----------------
     def log(self, msg):
         def _do():
             self.log_text.configure(state="normal")
@@ -285,76 +436,182 @@ class JohnsonDownload:
             self.log_text.configure(state="disabled")
         self.root.after(0, _do)
 
-    def set_status(self, msg):
-        self.root.after(0, lambda: self.status_label.config(text=msg))
+    def set_status(self, msg, color=MUTED):
+        self.root.after(0, lambda: self.status_label.config(text=msg, fg=color))
 
     def set_progress(self, pct):
-        def _do():
-            self.progress["value"] = pct
-        self.root.after(0, _do)
+        self.root.after(0, lambda: self.progress.configure(value=pct))
+
+    def set_busy(self, busy):
+        self.busy = busy
+        state = "disabled" if busy else "normal"
+        for b in self.action_buttons:
+            b.config(state=state)
+        self.cancel_btn.config(state="normal" if busy else "disabled")
+
+    def _on_focus(self, event):
+        """Pré-remplit le lien si le presse-papiers contient une adresse web."""
+        if event.widget is not self.root or self.busy:
+            return
+        if self.url_entry.get().strip():
+            return
+        try:
+            clip = self.root.clipboard_get().strip()
+        except tk.TclError:
+            return
+        if re.match(r"^https?://\S+$", clip):
+            self.url_entry.insert(0, clip)
 
     def paste_clipboard(self):
         try:
             text = self.root.clipboard_get().strip()
-            self.url_entry.delete(0, "end")
-            self.url_entry.insert(0, text)
-            self.log("Lien collé : " + text)
         except tk.TclError:
             self.log("Presse-papiers vide.")
+            return
+        self.url_entry.delete(0, "end")
+        self.url_entry.insert(0, text)
+        self.log("Lien collé : " + text)
 
     def choose_dir(self):
         d = filedialog.askdirectory(initialdir=self.download_dir)
         if d:
             self.download_dir = d
-            self.dir_label.config(text=f"📁 Destination : {d}")
+            self._refresh_dir_label()
 
-    def start_download(self):
-        url = self.url_entry.get().strip()
-        if not url:
-            messagebox.showwarning(APP_NAME, "Collez d'abord un lien.")
-            return
-        if not (url.startswith("http://") or url.startswith("https://")
-                or url.startswith("ftp://")):
-            url = "https://" + url
-        self.dl_btn.config(state="disabled")
-        self.cancel_btn.config(state="normal")
-        self.cancel_flag = False
-        threading.Thread(target=self._download, args=(url,), daemon=True).start()
+    def open_dir(self):
+        try:
+            if os.name == "nt":
+                os.startfile(self.download_dir)  # type: ignore[attr-defined]
+            else:
+                webbrowser.open("file://" + self.download_dir)
+        except Exception as e:
+            self.log(f"Impossible d'ouvrir le dossier : {e}")
 
     def cancel_download(self):
         self.cancel_flag = True
-        self.set_status("Annulation demandée...")
-        if HAS_YTDLP:
-            yt_dlp.utils.interrupt = True
+        self.set_status("Annulation demandée...", MUTED)
 
-    def _done(self, ok, msg):
+    def _finish(self, ok, msg):
+        """ok = True (réussi), False (erreur), None (annulé)."""
         def _do():
-            self.dl_btn.config(state="normal")
-            self.cancel_btn.config(state="disabled")
-            self.set_status(msg)
+            self.set_busy(False)
             if ok:
-                messagebox.showinfo(APP_NAME, msg)
+                self.set_status(msg, GREEN)
+            elif ok is None:
+                self.set_status(msg, MUTED)
             else:
+                self.set_status(msg, RED)
                 messagebox.showerror(APP_NAME, msg)
+            self.log(msg)
         self.root.after(0, _do)
 
-    # ---------------- Téléchargement ----------------
-    def _download(self, url):
-        fmt = self.format_var.get()
-        try:
-            is_direct = fmt.startswith("Fichier direct")
-            if not is_direct and fmt == "Détection automatique":
-                ext = os.path.splitext(url.split("?")[0])[1].lower()
-                is_direct = any(ext == e for e in DIRECT_EXT) and not any(
-                    s in url for s in VIDEO_SITES)
+    # ------------------------------------------------------------- Recherche
+    def start_search(self):
+        if self.busy:
+            return
+        query = self.search_entry.get().strip()
+        if not query:
+            messagebox.showwarning(APP_NAME, "Tapez d'abord un mot-clé à rechercher.")
+            return
+        if not HAS_YTDLP:
+            messagebox.showerror(APP_NAME, "yt-dlp manquant. Lancez : pip install yt-dlp")
+            return
+        self.set_busy(True)
+        self.cancel_btn.config(state="disabled")
+        self.progress.configure(value=0)
+        self.set_status(f"Recherche de « {query} »...", MUTED)
+        threading.Thread(target=self._search, args=(query, self.source_var.get()),
+                         daemon=True).start()
 
-            if is_direct:
+    def _search(self, query, source):
+        prefix = SEARCH_SOURCES.get(source, "ytsearch")
+        try:
+            opts = {"quiet": True, "no_warnings": True,
+                    "extract_flat": True, "skip_download": True}
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(f"{prefix}{SEARCH_COUNT}:{query}", download=False)
+            results = []
+            for e in (info or {}).get("entries") or []:
+                if not e:
+                    continue
+                url = e.get("webpage_url") or e.get("url") or ""
+                if not url.startswith("http") and e.get("id") and prefix == "ytsearch":
+                    url = "https://www.youtube.com/watch?v=" + e["id"]
+                if not url.startswith("http"):
+                    continue
+                results.append({
+                    "title": e.get("title") or "(sans titre)",
+                    "channel": e.get("channel") or e.get("uploader") or "",
+                    "duration": format_duration(e.get("duration")),
+                    "url": url,
+                })
+            self.root.after(0, lambda: self._show_results(query, results))
+        except Exception as e:
+            self.root.after(0, lambda: self._search_failed(str(e)))
+
+    def _show_results(self, query, results):
+        self.search_results = results
+        self.tree.delete(*self.tree.get_children())
+        for i, r in enumerate(results):
+            self.tree.insert("", "end", iid=str(i),
+                             values=(r["title"], r["channel"], r["duration"]))
+        self.set_busy(False)
+        if results:
+            self.tree.selection_set("0")
+            self.results_info.config(
+                text=f"{len(results)} résultats pour « {query} » — double-clic ou bouton vert pour télécharger.")
+            self.set_status("Recherche terminée.", GREEN)
+        else:
+            self.results_info.config(text=f"Aucun résultat pour « {query} ».")
+            self.set_status("Aucun résultat.", MUTED)
+
+    def _search_failed(self, err):
+        self.set_busy(False)
+        self.set_status("La recherche a échoué (vérifiez votre connexion).", RED)
+        self.log(f"Erreur de recherche : {err}")
+
+    def download_selected(self):
+        if self.busy:
+            return
+        sel = self.tree.selection()
+        if not sel:
+            messagebox.showinfo(APP_NAME, "Sélectionnez d'abord un résultat dans la liste.")
+            return
+        item = self.search_results[int(sel[0])]
+        self._start(item["url"], self.search_format_var.get())
+
+    # ----------------------------------------------------------- Téléchargement
+    def start_link_download(self):
+        if self.busy:
+            return
+        url = normalize_url(self.url_entry.get())
+        if not url:
+            messagebox.showwarning(APP_NAME, "Collez d'abord un lien.")
+            return
+        self._start(url, self.format_var.get())
+
+    def _start(self, url, fmt):
+        self.cancel_flag = False
+        self.set_busy(True)
+        self.progress.configure(value=0)
+        self.set_status("Démarrage...", MUTED)
+        threading.Thread(target=self._download, args=(url, fmt), daemon=True).start()
+
+    def _download(self, url, fmt):
+        try:
+            if fmt == FMT_DIRECT or (fmt == FMT_AUTO and is_direct_url(url)):
                 ok, msg = self._download_direct(url)
             else:
                 ok, msg = self._download_ytdlp(url, fmt)
-            self._done(ok, msg)
+                if ok is False and fmt == FMT_AUTO and not self.cancel_flag:
+                    self.log("Aucune vidéo détectée, essai en téléchargement direct...")
+                    ok, msg = self._download_direct(url)
+            self._finish(ok, msg)
         except Exception as e:
-            self._done(False, f"Erreur : {e}")
+            if self.cancel_flag:
+                self._finish(None, "Téléchargement annulé.")
+            else:
+                self._finish(False, f"Erreur : {e}")
 
     def _hook(self, d):
         if self.cancel_flag:
@@ -362,10 +619,12 @@ class JohnsonDownload:
         if d["status"] == "downloading":
             total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
             done = d.get("downloaded_bytes", 0)
+            speed = (d.get("_speed_str") or "").strip()
             if total:
                 self.set_progress(done / total * 100)
-                self.set_status(f"Téléchargement... {done/1e6:.1f} / {total/1e6:.1f} Mo "
-                                f"({d.get('_speed_str','').strip()})")
+                self.set_status(f"Téléchargement... {done/1e6:.1f} / {total/1e6:.1f} Mo  {speed}")
+            else:
+                self.set_status(f"Téléchargement... {done/1e6:.1f} Mo  {speed}")
         elif d["status"] == "finished":
             self.set_progress(100)
             self.set_status("Finalisation...")
@@ -373,73 +632,82 @@ class JohnsonDownload:
     def _download_ytdlp(self, url, fmt):
         if not HAS_YTDLP:
             return False, "yt-dlp manquant. Lancez : pip install yt-dlp"
-        self.log(f"Lien vidéo/streaming détecté : {url}")
-
         ffmpeg_path = find_ffmpeg()
-        if "MP3" in fmt:
-            opts = {
-                "format": "bestaudio/best",
-                "outtmpl": os.path.join(self.download_dir, "%(title)s.%(ext)s"),
-                "postprocessors": [{"key": "FFmpegExtractAudio",
-                                    "preferredcodec": "mp3",
-                                    "preferredquality": "192"}],
-                "progress_hooks": [self._hook],
-                "quiet": True, "no_warnings": True,
-            }
-        else:
-            if "1080" in fmt:
-                f = "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best"
-            elif "720" in fmt:
-                f = "bestvideo[height<=720]+bestaudio/best[height<=720]/best"
-            else:
-                f = "bestvideo+bestaudio/best"
-            opts = {
-                "format": f,
-                "outtmpl": os.path.join(self.download_dir, "%(title)s.%(ext)s"),
-                "merge_output_format": "mp4",
-                "progress_hooks": [self._hook],
-                "quiet": True, "no_warnings": True,
-            }
-        opts["ffmpeg_location"] = ffmpeg_path
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(url, download=True)
-            title = info.get("title", "fichier")
+        if fmt == FMT_MP3 and not ffmpeg_path:
+            return False, ("FFmpeg est introuvable : la conversion MP3 est impossible. "
+                           "Utilisez la version .exe (FFmpeg inclus) ou installez FFmpeg.")
+        if not ffmpeg_path:
+            self.log("FFmpeg introuvable : téléchargement en fichier unique (qualité limitée).")
+        self.log(f"Analyse du lien : {url}")
+        opts = build_ytdlp_opts(fmt, self.download_dir, ffmpeg_path, self._hook)
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=True)
+        except yt_dlp.utils.DownloadCancelled:
+            return None, "Téléchargement annulé."
+        except Exception as e:
+            if self.cancel_flag:
+                return None, "Téléchargement annulé."
+            return False, f"Téléchargement impossible : {e}"
+        title = (info or {}).get("title", "fichier")
         return True, f"✅ Téléchargé : {title}"
 
     def _download_direct(self, url):
-        self.log(f"Fichier direct détecté : {url}")
+        self.log(f"Téléchargement direct : {url}")
         headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-        with requests.get(url, headers=headers, stream=True, timeout=30) as r:
-            r.raise_for_status()
-            filename = os.path.basename(url.split("?")[0]) or "fichier_telecharge"
-            if "Content-Disposition" in r.headers:
-                m = re.search(r"filename\*?=(?:UTF-8''|\"?)([^\";]+)", r.headers["Content-Disposition"])
+        path = None
+        try:
+            with requests.get(url, headers=headers, stream=True, timeout=30) as r:
+                r.raise_for_status()
+                filename = os.path.basename(urlparse(url).path)
+                cd = r.headers.get("Content-Disposition", "")
+                m = (re.search(r"filename\*=(?:UTF-8'')?([^;]+)", cd, re.I)
+                     or re.search(r'filename="?([^";]+)"?', cd, re.I))
                 if m:
                     filename = m.group(1)
-            total = int(r.headers.get("Content-Length", 0))
-            path = os.path.join(self.download_dir, filename)
-            base, ext = os.path.splitext(path)
-            i = 1
-            while os.path.exists(path):
-                path = f"{base}({i}){ext}"
-                i += 1
-            done = 0
-            with open(path, "wb") as fh:
-                for chunk in r.iter_content(chunk_size=65536):
-                    if self.cancel_flag:
-                        fh.close()
-                        os.remove(path)
-                        return False, "Téléchargement annulé."
-                    fh.write(chunk)
-                    done += len(chunk)
-                    if total:
-                        self.set_progress(done / total * 100)
-                        self.set_status(f"Téléchargement... {done/1e6:.1f} / {total/1e6:.1f} Mo")
+                filename = safe_filename(filename)
+                if "." not in filename:
+                    ctype = r.headers.get("Content-Type", "").split(";")[0].strip()
+                    if ctype == "text/html":
+                        filename += ".html"
+                total = int(r.headers.get("Content-Length", 0))
+                path = os.path.join(self.download_dir, filename)
+                base, ext = os.path.splitext(path)
+                i = 1
+                while os.path.exists(path):
+                    path = f"{base}({i}){ext}"
+                    i += 1
+                done = 0
+                with open(path, "wb") as fh:
+                    for chunk in r.iter_content(chunk_size=65536):
+                        if self.cancel_flag:
+                            raise InterruptedError
+                        fh.write(chunk)
+                        done += len(chunk)
+                        if total:
+                            self.set_progress(done / total * 100)
+                            self.set_status(f"Téléchargement... {done/1e6:.1f} / {total/1e6:.1f} Mo")
+                        else:
+                            self.set_status(f"Téléchargement... {done/1e6:.1f} Mo")
+        except InterruptedError:
+            if path and os.path.exists(path):
+                os.remove(path)
+            return None, "Téléchargement annulé."
+        except Exception as e:
+            if path and os.path.exists(path):
+                os.remove(path)
+            return False, f"Téléchargement impossible : {e}"
         self.set_progress(100)
         return True, f"✅ Fichier enregistré : {os.path.basename(path)}"
 
 
 def main():
+    if os.name == "nt":  # texte net sur écrans haute résolution
+        try:
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception:
+            pass
     root = tk.Tk()
     JohnsonDownload(root)
     root.mainloop()

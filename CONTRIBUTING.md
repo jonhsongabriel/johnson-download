@@ -21,9 +21,9 @@ Ouvrez une Issue avec le label **enhancement** et expliquez :
 
 ```bash
 # 1. Forkez le dépôt, puis :
-git clone https://github.com/VOTRE-NOM/johnson-download.git
+git clone https://github.com/jonhsongabriel/johnson-download.git
 cd johnson-download
-pip install requests yt-dlp pillow
+pip install -r requirements.txt
 
 # 2. Créez une branche
 git checkout -b ma-fonctionnalite
@@ -40,6 +40,6 @@ git push origin ma-fonctionnalite
 - Python 3.8+ uniquement
 - Interface en français (l'application vise un public francophone)
 - Testez votre changement avant de proposer une PR
-- Restez dans un seul fichier pour l'instant (`johnson_download.py`) — la structure est volontairement simple
+- Gardez le code dans un seul fichier (`johnson_download.py`) tant que possible : la structure est volontairement simple
 
 Merci ! ❤️
