@@ -12,54 +12,60 @@ $headers = @{
 }
 
 $notes = @"
-Johnson Download v2.3.2 - Theme clair/sombre ENTIEREMENT corrige
+Johnson Download v2.4 - Recherche TOUTES plateformes
 
-## Correction definitive
+## Nouveautes
 
-Teste automatiquement widget par widget (33 widgets verifies a chaque bascule) :
-deux bugs trouves et corriges :
-1. La bascule ne mettait pas a jour les couleurs globales
-2. Les boutons gardaient les couleurs du premier theme (valeurs par defaut figees)
+**Recherche sans limite - 9 plateformes au choix**
+- "Tout (toutes plateformes)" : interroge YouTube + SoundCloud + Dailymotion + TikTok + Vimeo EN PARALLELE
+- Sources individuelles : YouTube, SoundCloud, Dailymotion, Vimeo, TikTok, Twitch, Bandcamp, Rumble, Bilibili
+- Recherche 5x plus rapide (sources interrogées en même temps)
+- URL acceptée dans la recherche : collez un lien, il se telecharge directement
 
-Resultat : EN mode sombre comme en mode clair, TOUT change - fond, cartes,
-texte, badges, boutons, journal, bordures, barres de defilement.
+**Ce qui n'a pas change** : grandes cartes avec images, pagination 1>2>3,
+file d'attente, historique, theme clair/sombre, installateur graphique.
 
 ## Installation
 
 Telechargez le ZIP, extrayez, double-cliquez sur Setup_Johnson_Download.exe.
 Ou portable : Johnson_Download.exe directement.
 
+## Mise a jour depuis v2.3
+
+Lancez simplement le nouveau Setup : il remplace l'ancienne version sans
+perdre vos fichiers telecharges.
+
 ## Soutenir
 
 MVola : 034 37 371 79 - PayPal : lien sur la page principale.
+https://github.com/jonhsongabriel/johnson-download
 "@
 
-$rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/tags/v2.3" -Headers $headers
-$patch = [PSCustomObject]@{
-    name = "Johnson Download v2.3.2 - Theme corrige et teste automatiquement"
-    body = $notes
-} | ConvertTo-Json
-$json = [Text.Encoding]::UTF8.GetBytes($patch)
-$r = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/$($rel.id)" `
-    -Method Patch -Headers $headers -Body $json -ContentType "application/json"
-Write-Output ("Release maj : " + $r.html_url)
-
-foreach ($a in $rel.assets) {
-    Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/assets/$($a.id)" `
-        -Method Delete -Headers $headers
-    Write-Output ("Ancien supprime : " + $a.name)
+# Creer la release v2.4
+$bodyObj = [PSCustomObject]@{
+    tag_name         = "v2.4"
+    target_commitish = "main"
+    name             = "Johnson Download v2.4 - Recherche TOUTES plateformes"
+    body             = $notes
+    draft            = $false
+    prerelease       = $false
 }
+$json = [Text.Encoding]::UTF8.GetBytes(($bodyObj | ConvertTo-Json))
+$release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases" `
+    -Method Post -Headers $headers -Body $json -ContentType "application/json"
+Write-Output ("Release v2.4 : " + $release.html_url)
 
+# ZIP
 Remove-Item "$env:TEMP\jd_rel" -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Path "$env:TEMP\jd_rel" -Force | Out-Null
 Copy-Item "d:\logiciel de telechangement\dist\Johnson Download.exe" "$env:TEMP\jd_rel\" -Force
 Copy-Item "d:\logiciel de telechangement\dist\Setup Johnson Download.exe" "$env:TEMP\jd_rel\" -Force
 Copy-Item "d:\logiciel de telechangement\dist\Uninstall.exe" "$env:TEMP\jd_rel\Desinstaller Johnson Download.exe" -Force
 Copy-Item "d:\logiciel de telechangement\README.md" "$env:TEMP\jd_rel\" -Force
-Compress-Archive -Path "$env:TEMP\jd_rel\*" -DestinationPath "d:\logiciel de telechangement\dist\Johnson-Download-v2.3.2.zip" -Force
+Compress-Archive -Path "$env:TEMP\jd_rel\*" -DestinationPath "d:\logiciel de telechangement\dist\Johnson-Download-v2.4.zip" -Force
 
 $files = @(
-    "d:\logiciel de telechangement\dist\Johnson-Download-v2.3.2.zip",
+    "d:\logiciel de telechangement\dist\Johnson-Download-v2.4.zip",
     "d:\logiciel de telechangement\dist\Johnson Download.exe",
     "d:\logiciel de telechangement\dist\Setup Johnson Download.exe"
 )
@@ -70,7 +76,7 @@ $uploadHeaders = @{
 }
 foreach ($f in $files) {
     $name = [IO.Path]::GetFileName($f) -replace " ", "_"
-    $url = "https://uploads.github.com/repos/$repo/releases/$($rel.id)/assets?name=$name"
+    $url = "https://uploads.github.com/repos/$repo/releases/$($release.id)/assets?name=$name"
     $bytes = [IO.File]::ReadAllBytes($f)
     $mb = [math]::Round($bytes.Length/1MB, 1)
     Write-Output ("Upload " + $name + " (" + $mb + " Mo)...")

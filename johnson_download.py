@@ -60,13 +60,18 @@ ICON_ICO = os.path.join(BASE_DIR, "assets", "johnson.ico")
 DEFAULT_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "Johnson Download")
 
 SEARCH_COUNT = 20  # résultats par page
+# Sources de recherche : yt-dlp supporte 1000+ sites, on propose les principaux
 SEARCH_SOURCES = {
-    "Tout (multi-plateformes)": "all",
+    "Tout (toutes plateformes)": "all",
     "YouTube": "ytsearch",
-    "SoundCloud": "scsearch",
+    "SoundCloud (musique)": "scsearch",
     "Dailymotion": "dmsearch",
-    "TikTok": "tiktoksearch",
     "Vimeo": "vmsearch",
+    "TikTok": "tiktoksearch",
+    "Twitch": "twitchsearch",
+    "Bandcamp (musique)": "bcsearch",
+    "Rumble": "rumblesearch",
+    "Bilibili": "bilisearch",
 }
 
 FMT_AUTO = "Détection automatique"
@@ -527,9 +532,9 @@ class JohnsonDownload:
         self.search_entry = self._entry(row)
         self.search_entry.pack(side="left", fill="x", expand=True, ipady=9)
         self.search_entry.bind("<Return>", lambda e: self.start_search())
-        self.source_var = tk.StringVar(value="YouTube")
+        self.source_var = tk.StringVar(value="Tout (toutes plateformes)")
         ttk.Combobox(row, textvariable=self.source_var, values=list(SEARCH_SOURCES),
-                     state="readonly", width=11, font=("Segoe UI", 10)).pack(side="left", padx=(8, 0))
+                     state="readonly", width=20, font=("Segoe UI", 10)).pack(side="left", padx=(8, 0))
         self.search_btn = self._button(row, "🔍 Rechercher", self.start_search,
                                        bg=ACCENT, fg="white", action=True)
         self.search_btn.pack(side="left", padx=(8, 0))
@@ -818,6 +823,10 @@ class JohnsonDownload:
         if not query:
             messagebox.showwarning(APP_NAME, "Tapez d'abord un mot-clé à rechercher.")
             return
+        # Si l'utilisateur a collé une URL, télécharger directement
+        if re.match(r"^https?://", query):
+            self._start(query, self.search_format_var.get())
+            return
         if not HAS_YTDLP:
             messagebox.showerror(APP_NAME, "yt-dlp manquant. Lancez : pip install yt-dlp")
             return
@@ -836,13 +845,19 @@ class JohnsonDownload:
             entries = []
             with yt_dlp.YoutubeDL(opts) as ydl:
                 if prefix == "all":
-                    # Recherche multi-plateformes : fusion de plusieurs sources
-                    for key in ("ytsearch", "scsearch", "dmsearch", "tiktoksearch"):
+                    # Recherche TOUTES plateformes : fusion de 5 sources en parallèle
+                    import concurrent.futures
+                    sources = ["ytsearch8", "scsearch5", "dmsearch5",
+                               "tiktoksearch5", "vmsearch5"]
+                    def fetch(key):
                         try:
-                            sub = ydl.extract_info(f"{key}8:{query}", download=False)
-                            entries.extend((sub or {}).get("entries") or [])
+                            sub = ydl.extract_info(f"{key}:{query}", download=False)
+                            return (sub or {}).get("entries") or []
                         except Exception:
-                            continue  # une source en panne ne bloque pas les autres
+                            return []
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
+                        for lst in ex.map(fetch, sources):
+                            entries.extend(lst)
                 else:
                     info = ydl.extract_info(f"{prefix}{SEARCH_COUNT}:{query}", download=False)
                     entries = (info or {}).get("entries") or []
@@ -862,8 +877,10 @@ class JohnsonDownload:
                     size_mb = f"{round((e.get('filesize') or e.get('filesize_approx')) / 1e6)} Mo"
                 kind = {"youtube": "Vidéo YouTube", "soundcloud": "Audio",
                         "dailymotion": "Vidéo", "tiktok": "Vidéo TikTok",
-                        "vimeo": "Vidéo"}.get(str(ie).split(":")[-1].lower(),
-                                              "Vidéo" if dur else "Média")
+                        "vimeo": "Vidéo", "twitch": "Live Twitch",
+                        "bandcamp": "Musique", "rumble": "Vidéo",
+                        "bilibili": "Vidéo"}.get(str(ie).split(":")[-1].lower(),
+                                                 "Vidéo" if dur else "Média")
                 meta2 = " / ".join(x for x in (format_duration(dur), size_mb) if x)
                 results.append({
                     "title": e.get("title") or "(sans titre)",
