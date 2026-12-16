@@ -260,14 +260,21 @@ class JohnsonDownload:
         header = tk.Frame(outer, bg=BG)
         header.pack(fill="x", pady=(0, 10))
         if self.logo_img is not None:
-            tk.Label(header, image=self.logo_img, bg=BG).pack(side="left", padx=(0, 10))
+            tk.Label(header, image=self.logo_img, bg=BG).pack(side="left", padx=(0, 12))
         titles = tk.Frame(header, bg=BG)
         titles.pack(side="left")
-        self._label(titles, "Johnson Download", 20, True, ACCENT).pack(anchor="w")
-        self._label(titles, "Vidéos • MP3 • Images • Documents • Archives",
+        title_row = tk.Frame(titles, bg=BG)
+        title_row.pack(anchor="w")
+        self._label(title_row, "Johnson Download", 20, True, ACCENT).pack(side="left")
+        ver = tk.Label(title_row, text=f" v{APP_VERSION} ", bg="#243b66", fg="#9db8ff",
+                       font=("Segoe UI", 8, "bold"))
+        ver.pack(side="left", padx=(8, 0), pady=(6, 0))
+        self._label(titles, "⚡ Téléchargez tout : vidéos, MP3, images, documents…",
+                    10, color=TEXT).pack(anchor="w")
+        self._label(titles, "Gratuit • Sans publicité • FFmpeg inclus",
                     9, color=MUTED).pack(anchor="w")
-        self._button(header, "💖 Soutenir", self.show_support, bg=PINK,
-                     fg="white", hover="#c93a74", padx=12, pady=6).pack(side="right")
+        self._button(header, "💖 Soutenir le projet", self.show_support, bg=PINK,
+                     fg="white", hover="#c93a74", padx=14, pady=8).pack(side="right")
 
         # --- Pied de page (créé avant les onglets pour garder sa place)
         footer = tk.Frame(outer, bg=BG)
@@ -284,7 +291,9 @@ class JohnsonDownload:
         self._refresh_dir_label()
 
         self.progress = ttk.Progressbar(footer, mode="determinate", maximum=100)
-        self.progress.pack(fill="x", pady=(8, 4))
+        self.progress.pack(side="left", fill="x", expand=True, pady=(8, 4))
+        self.progress_label = self._label(footer, "", 10, True, ACCENT)
+        self.progress_label.pack(side="right", padx=(10, 0), pady=(8, 4))
 
         status_row = tk.Frame(footer, bg=BG)
         status_row.pack(fill="x")
@@ -314,29 +323,51 @@ class JohnsonDownload:
     # ---- Onglet 1 : coller un lien
     def _build_download_tab(self, tab):
         pad = tk.Frame(tab, bg=BG)
-        pad.pack(fill="both", expand=True, padx=4, pady=18)
+        pad.pack(fill="both", expand=True, padx=4, pady=14)
 
-        self._label(pad, "1.  Collez le lien", 11, True).pack(anchor="w")
-        row = tk.Frame(pad, bg=BG)
-        row.pack(fill="x", pady=(6, 16))
+        # Carte centrale
+        card = tk.Frame(pad, bg=CARD)
+        card.pack(fill="x")
+        inner = tk.Frame(card, bg=CARD)
+        inner.pack(fill="x", padx=18, pady=16)
+
+        self._label(inner, "1.  Collez le lien", 11, True).pack(anchor="w")
+        row = tk.Frame(inner, bg=CARD)
+        row.pack(fill="x", pady=(6, 14))
         self.url_entry = self._entry(row)
         self.url_entry.pack(side="left", fill="x", expand=True, ipady=9)
         self.url_entry.bind("<Return>", lambda e: self.start_link_download())
         self._button(row, "📋 Coller", self.paste_clipboard).pack(side="left", padx=(8, 0))
 
-        self._label(pad, "2.  Choisissez le format", 11, True).pack(anchor="w")
+        self._label(inner, "2.  Choisissez le format", 11, True).pack(anchor="w")
         self.format_var = tk.StringVar(value=FMT_AUTO)
-        ttk.Combobox(pad, textvariable=self.format_var, values=FORMATS_LINK,
-                     state="readonly", font=("Segoe UI", 11)).pack(fill="x", pady=(6, 18))
+        ttk.Combobox(inner, textvariable=self.format_var, values=FORMATS_LINK,
+                     state="readonly", font=("Segoe UI", 11)).pack(fill="x", pady=(6, 14))
 
-        self.dl_btn = self._button(pad, "⬇️   TÉLÉCHARGER", self.start_link_download,
+        self.dl_btn = self._button(inner, "⬇️   TÉLÉCHARGER MAINTENANT",
+                                   self.start_link_download,
                                    bg=ACCENT, fg="white", font=("Segoe UI", 13, "bold"),
-                                   pady=12, action=True)
+                                   pady=13, action=True)
         self.dl_btn.pack(fill="x")
+
+        # Raccourcis de sites populaires
+        self._label(pad, "Sites populaires — copiez le lien, ou cherchez dans l'onglet Rechercher :",
+                    9, color=MUTED).pack(anchor="w", pady=(16, 4))
+        sites = tk.Frame(pad, bg=BG)
+        sites.pack(fill="x")
+        for name, url in [("▶️ YouTube", "https://www.youtube.com"),
+                          ("🎵 TikTok", "https://www.tiktok.com"),
+                          ("📘 Facebook", "https://www.facebook.com"),
+                          ("📷 Instagram", "https://www.instagram.com"),
+                          ("🐦 X", "https://x.com")]:
+            self._button(sites, name,
+                         lambda u=url: (self.url_entry.delete(0, "end"),
+                                        self.url_entry.insert(0, u)),
+                         padx=10, pady=6, font=("Segoe UI", 9)).pack(side="left", padx=(0, 6))
 
         self._label(pad, "Fonctionne avec YouTube, TikTok, Facebook, Instagram, X…\n"
                          "et avec les liens directs (image, PDF, ZIP, APK…).",
-                    9, color=MUTED, justify="left").pack(anchor="w", pady=(14, 0))
+                    9, color=MUTED, justify="left").pack(anchor="w", pady=(10, 0))
 
     # ---- Onglet 2 : recherche réelle
     def _build_search_tab(self, tab):
@@ -440,7 +471,10 @@ class JohnsonDownload:
         self.root.after(0, lambda: self.status_label.config(text=msg, fg=color))
 
     def set_progress(self, pct):
-        self.root.after(0, lambda: self.progress.configure(value=pct))
+        def _do():
+            self.progress.configure(value=pct)
+            self.progress_label.config(text=f"{pct:.0f} %" if pct else "")
+        self.root.after(0, _do)
 
     def set_busy(self, busy):
         self.busy = busy
