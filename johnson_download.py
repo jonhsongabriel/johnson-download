@@ -30,7 +30,7 @@ except ImportError:
 
 # ---------------------------------------------------------------- Constantes
 APP_NAME = "Johnson Download"
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.3.1"
 
 PAYPAL_URL = "https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com"
 SPONSOR_URL = "https://github.com/sponsors/jonhsongabriel"
@@ -46,6 +46,10 @@ MUTED = "#8a90b0"
 GREEN = "#2ecc71"
 RED = "#ff6b6b"
 PINK = "#e84a8a"
+BORDER = "#2b3050"
+LOG_FG = "#c8ccf0"
+BADGE_BG = "#243b66"
+BADGE_FG = "#9db8ff"
 
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 APP_DIR = (os.path.dirname(os.path.abspath(sys.argv[0]))
@@ -220,7 +224,7 @@ class JohnsonDownload:
               foreground=[("selected", "white")])
         s.configure("TCombobox", fieldbackground=CARD, background=CARD,
                     foreground=TEXT, arrowcolor=TEXT, padding=6,
-                    bordercolor="#2b3050", lightcolor=CARD, darkcolor=CARD)
+                    bordercolor=BORDER, lightcolor=CARD, darkcolor=CARD)
         s.map("TCombobox", fieldbackground=[("readonly", CARD)],
               foreground=[("readonly", TEXT)])
         self.root.option_add("*TCombobox*Listbox.background", CARD)
@@ -236,8 +240,8 @@ class JohnsonDownload:
         s.configure("Treeview.Heading", background=BG, foreground=MUTED,
                     font=("Segoe UI", 9, "bold"), borderwidth=0, padding=6)
         s.map("Treeview.Heading", background=[("active", BG)])
-        s.configure("Vertical.TScrollbar", background="#2b3050", troughcolor=CARD,
-                    bordercolor=CARD, lightcolor="#2b3050", darkcolor="#2b3050",
+        s.configure("Vertical.TScrollbar", background=BORDER, troughcolor=CARD,
+                    bordercolor=CARD, lightcolor=BORDER, darkcolor=BORDER,
                     arrowcolor=MUTED)
 
     def _button(self, parent, text, command, bg=CARD, fg=TEXT, hover=None,
@@ -257,7 +261,7 @@ class JohnsonDownload:
     def _entry(self, parent, font=("Segoe UI", 12)):
         return tk.Entry(parent, font=font, bg=CARD, fg=TEXT, insertbackground=TEXT,
                         relief="flat", highlightthickness=1,
-                        highlightbackground="#2b3050", highlightcolor=ACCENT)
+                        highlightbackground=BORDER, highlightcolor=ACCENT)
 
     def _label(self, parent, text, size=10, bold=False, color=TEXT, **kw):
         return tk.Label(parent, text=text, bg=BG, fg=color,
@@ -277,7 +281,7 @@ class JohnsonDownload:
         title_row = tk.Frame(titles, bg=BG)
         title_row.pack(anchor="w")
         self._label(title_row, "Johnson Download", 20, True, ACCENT).pack(side="left")
-        ver = tk.Label(title_row, text=f" v{APP_VERSION} ", bg="#243b66", fg="#9db8ff",
+        ver = tk.Label(title_row, text=f" v{APP_VERSION} ", bg=BADGE_BG, fg=BADGE_FG,
                        font=("Segoe UI", 8, "bold"))
         ver.pack(side="left", padx=(8, 0), pady=(6, 0))
         self._label(titles, "⚡ Téléchargez tout : vidéos, MP3, images, documents…",
@@ -316,7 +320,7 @@ class JohnsonDownload:
                                         anchor="w", justify="left", wraplength=560)
         self.status_label.pack(side="left", fill="x", expand=True)
 
-        self.log_text = tk.Text(footer, height=4, bg=CARD, fg="#c8ccf0", relief="flat",
+        self.log_text = tk.Text(footer, height=4, bg=CARD, fg=LOG_FG, relief="flat",
                                 font=("Consolas", 9), state="disabled", bd=0,
                                 highlightthickness=0, padx=8, pady=6)
         self.log_text.pack(fill="x", pady=(6, 0))
@@ -358,11 +362,15 @@ class JohnsonDownload:
         self._apply_theme()
 
     def _apply_theme(self):
-        global BG, CARD, TEXT, MUTED
+        global BG, CARD, TEXT, MUTED, BORDER, LOG_FG, BADGE_BG, BADGE_FG
         if self.dark:
             BG, CARD, TEXT, MUTED = "#0f1220", "#1b1f33", "#e8ebff", "#8a90b0"
+            BORDER, LOG_FG = "#2b3050", "#c8ccf0"
+            BADGE_BG, BADGE_FG = "#243b66", "#9db8ff"
         else:
             BG, CARD, TEXT, MUTED = "#f4f6fb", "#ffffff", "#1a1d29", "#6a7090"
+            BORDER, LOG_FG = "#d8dcec", "#3a3f5c"
+            BADGE_BG, BADGE_FG = "#dbe6ff", "#2a4d9f"
 
     def toggle_theme(self):
         self.dark = not self.dark
@@ -604,12 +612,12 @@ class JohnsonDownload:
     def _make_card(self, parent, index, r, row, col):
         """Une carte : grande image à gauche, titre + chaîne + durée + type à droite."""
         card = tk.Frame(parent, bg=CARD, highlightthickness=1,
-                        highlightbackground="#2b3050")
+                        highlightbackground=BORDER)
         card.grid(row=row, column=col, padx=6, pady=6, sticky="nsew")
         parent.columnconfigure(col, weight=1)
 
         # --- Zone image (180x102, style YouTube)
-        holder = tk.Label(card, text="⏳", bg="#14172b", fg=MUTED,
+        holder = tk.Label(card, text="⏳", bg=BORDER, fg=MUTED,
                           font=("Segoe UI", 18), width=24, height=6)
         holder.pack(side="left", fill="y", padx=8, pady=8)
 
@@ -621,7 +629,7 @@ class JohnsonDownload:
                     ).pack(anchor="w", pady=(0, 4))
         meta = " | ".join(x for x in (r.get("channel"), r.get("duration")) if x)
         self._label(info, meta or "—", 9, color=MUTED).pack(anchor="w")
-        badge = tk.Label(info, text=r.get("kind", "Vidéo"), bg="#243b66", fg="#9db8ff",
+        badge = tk.Label(info, text=r.get("kind", "Vidéo"), bg=BADGE_BG, fg=BADGE_FG,
                          font=("Segoe UI", 8, "bold"), padx=6, pady=2)
         badge.pack(anchor="w", pady=(6, 0))
 
