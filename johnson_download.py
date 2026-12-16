@@ -55,8 +55,15 @@ ICON_PNG = os.path.join(BASE_DIR, "assets", "gj-menu-icon.png")
 ICON_ICO = os.path.join(BASE_DIR, "assets", "johnson.ico")
 DEFAULT_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "Johnson Download")
 
-SEARCH_COUNT = 15
-SEARCH_SOURCES = {"YouTube": "ytsearch", "SoundCloud": "scsearch"}
+SEARCH_COUNT = 20  # résultats par page
+SEARCH_SOURCES = {
+    "Tout (multi-plateformes)": "all",
+    "YouTube": "ytsearch",
+    "SoundCloud": "scsearch",
+    "Dailymotion": "dmsearch",
+    "TikTok": "tiktoksearch",
+    "Vimeo": "vmsearch",
+}
 
 FMT_AUTO = "Détection automatique"
 FMT_BEST = "Vidéo (meilleure qualité)"
@@ -386,38 +393,146 @@ class JohnsonDownload:
                                        bg=ACCENT, fg="white", action=True)
         self.search_btn.pack(side="left", padx=(8, 0))
 
-        self.results_info = self._label(pad, "Tapez un mot-clé (ex. : nom d'une chanson, d'un clip, d'un tuto).",
+        self.results_info = self._label(pad, "Tapez un mot-clé — résultats affichés en cartes avec image.",
                                         9, color=MUTED)
         self.results_info.pack(anchor="w", pady=(8, 4))
 
         bottom = tk.Frame(pad, bg=BG)
-        bottom.pack(side="bottom", fill="x", pady=(10, 0))
+        bottom.pack(side="bottom", fill="x", pady=(6, 0))
         self.search_format_var = tk.StringVar(value=FMT_BEST)
+        self._label(bottom, "Format : ", 9, color=MUTED).pack(side="left")
         ttk.Combobox(bottom, textvariable=self.search_format_var, values=FORMATS_SEARCH,
-                     state="readonly", width=24, font=("Segoe UI", 10)).pack(side="left")
-        self.sel_btn = self._button(bottom, "⬇️  Télécharger la sélection",
-                                    self.download_selected, bg=GREEN, fg="white",
-                                    hover="#27ae60", action=True)
-        self.sel_btn.pack(side="right")
+                     state="readonly", width=22, font=("Segoe UI", 10)).pack(side="left", padx=(4, 0))
+        self._label(bottom, "→ Chaque carte a son bouton « Télécharger »", 9,
+                    color=MUTED).pack(side="right")
 
-        table = tk.Frame(pad, bg=CARD)
-        table.pack(fill="both", expand=True)
-        self.thumb_refs = {}  # iid -> PhotoImage (évite le ramasse-miettes)
-        self.tree = ttk.Treeview(table, columns=("thumb", "title", "channel", "duration"),
-                                 show="headings", selectmode="browse", height=6)
-        self.tree.heading("thumb", text="")
-        self.tree.heading("title", text="Titre")
-        self.tree.heading("channel", text="Chaîne / Artiste")
-        self.tree.heading("duration", text="Durée")
-        self.tree.column("thumb", width=90, anchor="center", stretch=False)
-        self.tree.column("title", width=330, anchor="w")
-        self.tree.column("channel", width=150, anchor="w")
-        self.tree.column("duration", width=70, anchor="center", stretch=False)
-        sb = ttk.Scrollbar(table, orient="vertical", command=self.tree.yview)
-        self.tree.configure(yscrollcommand=sb.set)
-        self.tree.pack(side="left", fill="both", expand=True)
-        sb.pack(side="right", fill="y")
-        self.tree.bind("<Double-1>", lambda e: self.download_selected())
+        # ---- Zone cartes + pagination
+        self.cards_canvas = tk.Canvas(pad, bg=BG, highlightthickness=0, bd=0)
+        self.cards_scroll = ttk.Scrollbar(pad, orient="vertical", command=self.cards_canvas.yview)
+        self.cards_inner = tk.Frame(self.cards_canvas, bg=BG)
+        self.cards_inner.bind("<Configure>",
+                              lambda e: self.cards_canvas.configure(
+                                  scrollregion=self.cards_canvas.bbox("all")))
+        self.cards_window = self.cards_canvas.create_window(
+            (0, 0), window=self.cards_inner, anchor="nw")
+        self.cards_inner.bind("<Enter>", lambda e: self.cards_canvas.bind_all(
+            "<MouseWheel>", self._on_cards_wheel))
+        self.cards_inner.bind("<Leave>", lambda e: self.cards_canvas.unbind_all("<MouseWheel>"))
+        self.cards_canvas.bind("<Configure>",
+                               lambda e: self.cards_canvas.itemconfig(
+                                   self.cards_window, width=e.width))
+        self.cards_canvas.configure(yscrollcommand=self.cards_scroll.set)
+        self.cards_canvas.pack(side="left", fill="both", expand=True)
+        self.cards_scroll.pack(side="right", fill="y")
+
+        # ---- Pagination
+        self.pages_frame = tk.Frame(pad, bg=BG)
+        self.pages_frame.pack(fill="x", pady=(8, 0))
+        self.all_results = []
+        self.current_page = 0
+        self.card_images = {}  # ref pour éviter le GC
+
+    def _on_cards_wheel(self, event):
+        self.cards_canvas.yview_scroll(int(-event.delta / 120), "units")
+
+    def show_page(self, page):
+        """Affiche une page de résultats sous forme de grandes cartes."""
+        per_page = SEARCH_COUNT
+        start = page * per_page
+        results = self.all_results[start:start + per_page]
+        self.current_page = page
+        for w in self.cards_inner.winfo_children():
+            w.destroy()
+        self.card_images.clear()
+
+        cols = 2  # 2 cartes par ligne
+        for i, r in enumerate(results):
+            row, col = divmod(i, cols)
+            self._make_card(self.cards_inner, start + i, r, row, col)
+
+        # Pagination 1 > 2 > 3 ...
+        for w in self.pages_frame.winfo_children():
+            w.destroy()
+        total = len(self.all_results)
+        n_pages = (total + per_page - 1) // per_page
+        if n_pages > 1:
+            self._label(self.pages_frame, "Page :", 9, color=MUTED
+                        ).pack(side="left", padx=(0, 6))
+            for p in range(n_pages):
+                b = self._button(self.pages_frame, str(p + 1),
+                                 lambda q=p: self.show_page(q), padx=10, pady=3,
+                                 font=("Segoe UI", 9),
+                                 bg=ACCENT if p == page else CARD,
+                                 fg="white" if p == page else TEXT)
+                b.pack(side="left", padx=2)
+            if page < n_pages - 1:
+                self._button(self.pages_frame, "›",
+                             lambda q=page + 1: self.show_page(q),
+                             padx=8, pady=3, font=("Segoe UI", 10, "bold"),
+                             bg=ACCENT, fg="white").pack(side="left", padx=2)
+        self.cards_canvas.yview_moveto(0)
+
+    def _make_card(self, parent, index, r, row, col):
+        """Une carte : grande image à gauche, titre + chaîne + durée + type à droite."""
+        card = tk.Frame(parent, bg=CARD, highlightthickness=1,
+                        highlightbackground="#2b3050")
+        card.grid(row=row, column=col, padx=6, pady=6, sticky="nsew")
+        parent.columnconfigure(col, weight=1)
+
+        # --- Zone image (180x102, style YouTube)
+        holder = tk.Label(card, text="⏳", bg="#14172b", fg=MUTED,
+                          font=("Segoe UI", 18), width=24, height=6)
+        holder.pack(side="left", fill="y", padx=8, pady=8)
+
+        # --- Infos
+        info = tk.Frame(card, bg=CARD)
+        info.pack(side="left", fill="both", expand=True, padx=(0, 8), pady=8)
+        self._label(info, r.get("title") or "(sans titre)", 11, True,
+                    wraplength=330, justify="left", anchor="nw"
+                    ).pack(anchor="w", pady=(0, 4))
+        meta = " | ".join(x for x in (r.get("channel"), r.get("duration")) if x)
+        self._label(info, meta or "—", 9, color=MUTED).pack(anchor="w")
+        badge = tk.Label(info, text=r.get("kind", "Vidéo"), bg="#243b66", fg="#9db8ff",
+                         font=("Segoe UI", 8, "bold"), padx=6, pady=2)
+        badge.pack(anchor="w", pady=(6, 0))
+
+        self._button(info, "⬇️ Télécharger",
+                     lambda idx=index: self._download_index(idx),
+                     bg=GREEN, fg="white", hover="#27ae60", padx=10, pady=5,
+                     font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(6, 0))
+
+        # --- Chargement de la grande image en arrière-plan
+        thumb = r.get("thumb")
+        if thumb:
+            threading.Thread(target=self._load_card_image,
+                             args=(holder, thumb), daemon=True).start()
+
+    def _load_card_image(self, holder, url):
+        try:
+            headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+            data = requests.get(url, headers=headers, timeout=12).content
+            from PIL import Image, ImageTk
+            import io
+            img = Image.open(io.BytesIO(data)).convert("RGB")
+            img.thumbnail((180, 102), Image.LANCZOS)
+            photo = ImageTk.PhotoImage(img)
+        except Exception:
+            return
+
+        def _do():
+            if holder.winfo_exists():
+                self.card_images[id(holder)] = photo
+                holder.config(image=photo, text="", width=180, height=102)
+        self.root.after(0, _do)
+
+    def _download_index(self, index):
+        if self.busy or index >= len(self.all_results):
+            return
+        item = self.all_results[index]
+        self._start(item["url"], self.search_format_var.get())
+
+    def _on_cards_wheel_cleanup(self):
+        pass
 
 
     # ---------------------------------------------------------------- Support
@@ -565,49 +680,67 @@ class JohnsonDownload:
         try:
             opts = {"quiet": True, "no_warnings": True,
                     "extract_flat": True, "skip_download": True}
+            entries = []
             with yt_dlp.YoutubeDL(opts) as ydl:
-                info = ydl.extract_info(f"{prefix}{SEARCH_COUNT}:{query}", download=False)
+                if prefix == "all":
+                    # Recherche multi-plateformes : fusion de plusieurs sources
+                    for key in ("ytsearch", "scsearch", "dmsearch", "tiktoksearch"):
+                        try:
+                            sub = ydl.extract_info(f"{key}8:{query}", download=False)
+                            entries.extend((sub or {}).get("entries") or [])
+                        except Exception:
+                            continue  # une source en panne ne bloque pas les autres
+                else:
+                    info = ydl.extract_info(f"{prefix}{SEARCH_COUNT}:{query}", download=False)
+                    entries = (info or {}).get("entries") or []
             results = []
-            for e in (info or {}).get("entries") or []:
+            for e in entries:
                 if not e:
                     continue
                 url = e.get("webpage_url") or e.get("url") or ""
-                if not url.startswith("http") and e.get("id") and prefix == "ytsearch":
+                ie = e.get("ie_key") or e.get("extractor") or ""
+                if not url.startswith("http") and e.get("id") and "youtube" in str(ie).lower():
                     url = "https://www.youtube.com/watch?v=" + e["id"]
                 if not url.startswith("http"):
                     continue
+                dur = e.get("duration")
+                size_mb = ""
+                if e.get("filesize") or e.get("filesize_approx"):
+                    size_mb = f"{round((e.get('filesize') or e.get('filesize_approx')) / 1e6)} Mo"
+                kind = {"youtube": "Vidéo YouTube", "soundcloud": "Audio",
+                        "dailymotion": "Vidéo", "tiktok": "Vidéo TikTok",
+                        "vimeo": "Vidéo"}.get(str(ie).split(":")[-1].lower(),
+                                              "Vidéo" if dur else "Média")
+                meta2 = " / ".join(x for x in (format_duration(dur), size_mb) if x)
                 results.append({
                     "title": e.get("title") or "(sans titre)",
                     "channel": e.get("channel") or e.get("uploader") or "",
-                    "duration": format_duration(e.get("duration")),
+                    "duration": meta2,
+                    "kind": kind,
                     "url": url,
                     "thumb": (e.get("thumbnail") or
                               (f"https://i.ytimg.com/vi/{e['id']}/mqdefault.jpg"
-                               if e.get("id") and prefix == "ytsearch" else "")),
+                               if e.get("id") and "youtube" in str(ie).lower() else "")),
                 })
             self.root.after(0, lambda: self._show_results(query, results))
         except Exception as e:
             self.root.after(0, lambda: self._search_failed(str(e)))
 
     def _show_results(self, query, results):
-        self.search_results = results
-        self.thumb_refs.clear()
-        self.tree.delete(*self.tree.get_children())
-        for i, r in enumerate(results):
-            iid = str(i)
-            self.tree.insert("", "end", iid=iid,
-                             values=("", r["title"], r["channel"], r["duration"]))
-            thumb = r.get("thumb")
-            if thumb:
-                threading.Thread(target=self._load_thumb, args=(iid, thumb),
-                                 daemon=True).start()
+        self.all_results = results
+        self.card_images.clear()
         self.set_busy(False)
         if results:
-            self.tree.selection_set("0")
             self.results_info.config(
-                text=f"{len(results)} résultats pour « {query} » — double-clic ou bouton vert pour télécharger.")
+                text=f"{len(results)} résultats pour « {query} » — grandes cartes avec image, "
+                     f"clic sur « Télécharger » pour choisir un résultat.")
             self.set_status("Recherche terminée.", GREEN)
+            self.show_page(0)
         else:
+            for w in self.cards_inner.winfo_children():
+                w.destroy()
+            for w in self.pages_frame.winfo_children():
+                w.destroy()
             self.results_info.config(text=f"Aucun résultat pour « {query} ».")
             self.set_status("Aucun résultat.", MUTED)
 
@@ -615,38 +748,6 @@ class JohnsonDownload:
         self.set_busy(False)
         self.set_status("La recherche a échoué (vérifiez votre connexion).", RED)
         self.log(f"Erreur de recherche : {err}")
-
-    def download_selected(self):
-        if self.busy:
-            return
-        sel = self.tree.selection()
-        if not sel:
-            messagebox.showinfo(APP_NAME, "Sélectionnez d'abord un résultat dans la liste.")
-            return
-        item = self.search_results[int(sel[0])]
-        self._start(item["url"], self.search_format_var.get())
-
-    def _load_thumb(self, iid, url):
-        """Charge une vignette en arrière-plan puis l'affiche dans la liste."""
-        try:
-            headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-            data = requests.get(url, headers=headers, timeout=10).content
-            from PIL import Image, ImageTk
-            import io
-            img = Image.open(io.BytesIO(data)).convert("RGB")
-            img.thumbnail((80, 45), Image.LANCZOS)
-            photo = ImageTk.PhotoImage(img)
-        except Exception:
-            return
-
-        def _do():
-            if not self.tree.exists(iid):
-                return
-            self.thumb_refs[iid] = photo
-            row = self.tree.item(iid, "values")
-            self.tree.item(iid, values=("🖼", row[1], row[2], row[3]))
-            self.tree.column("thumb", width=90)
-        self.root.after(0, _do)
 
     # ----------------------------------------------------------- Téléchargement
     def start_link_download(self):
