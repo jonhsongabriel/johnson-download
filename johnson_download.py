@@ -402,12 +402,15 @@ class JohnsonDownload:
 
         table = tk.Frame(pad, bg=CARD)
         table.pack(fill="both", expand=True)
-        self.tree = ttk.Treeview(table, columns=("title", "channel", "duration"),
+        self.thumb_refs = {}  # iid -> PhotoImage (évite le ramasse-miettes)
+        self.tree = ttk.Treeview(table, columns=("thumb", "title", "channel", "duration"),
                                  show="headings", selectmode="browse", height=6)
+        self.tree.heading("thumb", text="")
         self.tree.heading("title", text="Titre")
         self.tree.heading("channel", text="Chaîne / Artiste")
         self.tree.heading("duration", text="Durée")
-        self.tree.column("title", width=340, anchor="w")
+        self.tree.column("thumb", width=90, anchor="center", stretch=False)
+        self.tree.column("title", width=330, anchor="w")
         self.tree.column("channel", width=150, anchor="w")
         self.tree.column("duration", width=70, anchor="center", stretch=False)
         sb = ttk.Scrollbar(table, orient="vertical", command=self.tree.yview)
@@ -578,6 +581,9 @@ class JohnsonDownload:
                     "channel": e.get("channel") or e.get("uploader") or "",
                     "duration": format_duration(e.get("duration")),
                     "url": url,
+                    "thumb": (e.get("thumbnail") or
+                              (f"https://i.ytimg.com/vi/{e['id']}/mqdefault.jpg"
+                               if e.get("id") and prefix == "ytsearch" else "")),
                 })
             self.root.after(0, lambda: self._show_results(query, results))
         except Exception as e:
@@ -585,10 +591,16 @@ class JohnsonDownload:
 
     def _show_results(self, query, results):
         self.search_results = results
+        self.thumb_refs.clear()
         self.tree.delete(*self.tree.get_children())
         for i, r in enumerate(results):
-            self.tree.insert("", "end", iid=str(i),
-                             values=(r["title"], r["channel"], r["duration"]))
+            iid = str(i)
+            self.tree.insert("", "end", iid=iid,
+                             values=("", r["title"], r["channel"], r["duration"]))
+            thumb = r.get("thumb")
+            if thumb:
+                threading.Thread(target=self._load_thumb, args=(iid, thumb),
+                                 daemon=True).start()
         self.set_busy(False)
         if results:
             self.tree.selection_set("0")
@@ -613,6 +625,28 @@ class JohnsonDownload:
             return
         item = self.search_results[int(sel[0])]
         self._start(item["url"], self.search_format_var.get())
+
+    def _load_thumb(self, iid, url):
+        """Charge une vignette en arrière-plan puis l'affiche dans la liste."""
+        try:
+            headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+            data = requests.get(url, headers=headers, timeout=10).content
+            from PIL import Image, ImageTk
+            import io
+            img = Image.open(io.BytesIO(data)).convert("RGB")
+            img.thumbnail((80, 45), Image.LANCZOS)
+            photo = ImageTk.PhotoImage(img)
+        except Exception:
+            return
+
+        def _do():
+            if not self.tree.exists(iid):
+                return
+            self.thumb_refs[iid] = photo
+            row = self.tree.item(iid, "values")
+            self.tree.item(iid, values=("🖼", row[1], row[2], row[3]))
+            self.tree.column("thumb", width=90)
+        self.root.after(0, _do)
 
     # ----------------------------------------------------------- Téléchargement
     def start_link_download(self):

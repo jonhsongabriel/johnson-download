@@ -31,7 +31,7 @@ L'interface tient en **deux onglets** :
 | Onglet | Ce que vous faites |
 |---|---|
 | ⬇️ **Télécharger un lien** | Vous collez un lien, vous choisissez le format, vous cliquez sur *Télécharger*. |
-| 🔍 **Rechercher** | Vous tapez un mot-clé (YouTube ou SoundCloud), vous voyez la liste des résultats (titre, chaîne, durée), vous téléchargez celui que vous voulez. |
+| 🔍 **Rechercher** | Vous tapez un mot-clé (YouTube ou SoundCloud), vous voyez la liste des résultats **avec l'image miniature** (titre, chaîne, durée, vignette), vous téléchargez celui que vous voulez. |
 
 | Type de contenu | Méthode | Sortie |
 |---|---|---|
@@ -45,6 +45,7 @@ L'interface tient en **deux onglets** :
 
 - ✅ **Deux onglets clairs** : coller un lien, ou rechercher et choisir
 - ✅ **Vraie recherche intégrée** (YouTube / SoundCloud) avec liste de résultats
+- ✅ **Vignettes (images)** affichées dans les résultats de recherche 🖼️
 - ✅ **Détection automatique** du type de lien (vidéo, audio, fichier direct)
 - ✅ **Lien pré-rempli** automatiquement si vous venez d'en copier un
 - ✅ Choix de la qualité : meilleure, 1080p, 720p, ou **MP3 192 kbps**
