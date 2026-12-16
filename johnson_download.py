@@ -30,7 +30,7 @@ except ImportError:
 
 # ---------------------------------------------------------------- Constantes
 APP_NAME = "Johnson Download"
-APP_VERSION = "2.3.1"
+APP_VERSION = "2.4.0"
 
 PAYPAL_URL = "https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com"
 SPONSOR_URL = "https://github.com/sponsors/jonhsongabriel"
@@ -596,24 +596,28 @@ class JohnsonDownload:
             row, col = divmod(i, cols)
             self._make_card(self.cards_inner, start + i, r, row, col)
 
-        # Pagination 1 > 2 > 3 ...
+        # Pagination 1 > 2 > 3 ... — style Google : chaque page interroge le réseau
         for w in self.pages_frame.winfo_children():
             w.destroy()
-        total = len(self.all_results)
-        n_pages = (total + per_page - 1) // per_page
-        if n_pages > 1:
+        if self.all_results:  # page non vide -> il peut y avoir une suite
             self._label(self.pages_frame, "Page :", 9, color=MUTED
                         ).pack(side="left", padx=(0, 6))
-            for p in range(n_pages):
+            start_p = max(0, page - 2)
+            for p in range(start_p, start_p + 5):  # fenêtre de 5 pages comme Google
                 b = self._button(self.pages_frame, str(p + 1),
-                                 lambda q=p: self.show_page(q), padx=10, pady=3,
+                                 lambda q=p: self.start_search(page=q), padx=10, pady=3,
                                  font=("Segoe UI", 9),
                                  bg=ACCENT if p == page else CARD,
                                  fg="white" if p == page else TEXT)
                 b.pack(side="left", padx=2)
-            if page < n_pages - 1:
+            if page > 0:
+                self._button(self.pages_frame, "‹",
+                             lambda q=page - 1: self.start_search(page=q),
+                             padx=8, pady=3, font=("Segoe UI", 10, "bold")).pack(
+                    side="left", padx=2)
+            if len(self.all_results) >= SEARCH_COUNT:  # page pleine -> suite probable
                 self._button(self.pages_frame, "›",
-                             lambda q=page + 1: self.show_page(q),
+                             lambda q=page + 1: self.start_search(page=q),
                              padx=8, pady=3, font=("Segoe UI", 10, "bold"),
                              bg=ACCENT, fg="white").pack(side="left", padx=2)
         self.cards_canvas.yview_moveto(0)
@@ -816,10 +820,14 @@ class JohnsonDownload:
         self.root.after(0, _do)
 
     # ------------------------------------------------------------- Recherche
-    def start_search(self):
+    def start_search(self, page=0):
         if self.busy:
             return
-        query = self.search_entry.get().strip()
+        # Page demandée par la pagination (1›2›3) : on recharge depuis le réseau
+        if hasattr(self, "_last_query") and page and self._last_query:
+            query = self._last_query
+        else:
+            query = self.search_entry.get().strip()
         if not query:
             messagebox.showwarning(APP_NAME, "Tapez d'abord un mot-clé à rechercher.")
             return
@@ -830,25 +838,31 @@ class JohnsonDownload:
         if not HAS_YTDLP:
             messagebox.showerror(APP_NAME, "yt-dlp manquant. Lancez : pip install yt-dlp")
             return
+        self._last_query = query
         self.set_busy(True)
         self.cancel_btn.config(state="disabled")
         self.progress.configure(value=0)
         self.set_status(f"Recherche de « {query} »...", MUTED)
-        threading.Thread(target=self._search, args=(query, self.source_var.get()),
+        threading.Thread(target=self._search, args=(query, self.source_var.get(), page),
                          daemon=True).start()
 
-    def _search(self, query, source):
+    def _search(self, query, source, page=0):
         prefix = SEARCH_SOURCES.get(source, "ytsearch")
         try:
             opts = {"quiet": True, "no_warnings": True,
                     "extract_flat": True, "skip_download": True}
+            per_source = SEARCH_COUNT  # 20 par plateforme
+            n_pages_shown = 5          # jusqu'à 5 pages (100 résultats)
+            # Pour la page N : on récupère (N+1)*20 résultats et on garde la tranche
+            want = (page + 1) * per_source
             entries = []
             with yt_dlp.YoutubeDL(opts) as ydl:
                 if prefix == "all":
                     # Recherche TOUTES plateformes : fusion de 5 sources en parallèle
                     import concurrent.futures
-                    sources = ["ytsearch8", "scsearch5", "dmsearch5",
-                               "tiktoksearch5", "vmsearch5"]
+                    sources = [f"ytsearch{want}", f"scsearch{want}",
+                               f"dmsearch{want}", f"tiktoksearch{want}",
+                               f"vmsearch{want}"]
                     def fetch(key):
                         try:
                             sub = ydl.extract_info(f"{key}:{query}", download=False)
@@ -859,8 +873,10 @@ class JohnsonDownload:
                         for lst in ex.map(fetch, sources):
                             entries.extend(lst)
                 else:
-                    info = ydl.extract_info(f"{prefix}{SEARCH_COUNT}:{query}", download=False)
+                    info = ydl.extract_info(f"{prefix}{want}:{query}", download=False)
                     entries = (info or {}).get("entries") or []
+            # Tranche correspondant à la page demandée
+            entries = entries[page * per_source:want]
             results = []
             for e in entries:
                 if not e:
@@ -883,7 +899,7 @@ class JohnsonDownload:
                                                  "Vidéo" if dur else "Média")
                 meta2 = " / ".join(x for x in (format_duration(dur), size_mb) if x)
                 results.append({
-                    "title": e.get("title") or "(sans titre)",
+                    "title": (e.get("title") or "").strip() or "(sans titre)",
                     "channel": e.get("channel") or e.get("uploader") or "",
                     "duration": meta2,
                     "kind": kind,
@@ -892,11 +908,11 @@ class JohnsonDownload:
                               (f"https://i.ytimg.com/vi/{e['id']}/mqdefault.jpg"
                                if e.get("id") and "youtube" in str(ie).lower() else "")),
                 })
-            self.root.after(0, lambda: self._show_results(query, results))
+            self.root.after(0, lambda: self._show_results(query, results, page))
         except Exception as e:
             self.root.after(0, lambda: self._search_failed(str(e)))
 
-    def _show_results(self, query, results):
+    def _show_results(self, query, results, page=0):
         self.all_results = results
         self.card_images.clear()
         self.set_busy(False)
