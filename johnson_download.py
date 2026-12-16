@@ -192,6 +192,10 @@ class JohnsonDownload:
         os.makedirs(self.download_dir, exist_ok=True)
         self.cancel_flag = False
         self.busy = False
+        self.queue = []          # file d'attente [{url, fmt, title}]
+        self.queue_running = False
+        self.history = []        # [{title, url, fmt}]
+        self._load_theme()
         self.search_results = []
         self.action_buttons = []
 
@@ -322,10 +326,135 @@ class JohnsonDownload:
         self.notebook.pack(fill="both", expand=True)
         tab_dl = tk.Frame(self.notebook, bg=BG)
         tab_search = tk.Frame(self.notebook, bg=BG)
+        tab_hist = tk.Frame(self.notebook, bg=BG)
         self.notebook.add(tab_dl, text="⬇️  Télécharger un lien")
         self.notebook.add(tab_search, text="🔍  Rechercher")
+        self.notebook.add(tab_hist, text="🕘  Historique")
         self._build_download_tab(tab_dl)
         self._build_search_tab(tab_search)
+        self._build_history_tab(tab_hist)
+
+        # --- Bouton thème clair/sombre dans l'en-tête
+        self._button(header, "☀️ / 🌙", self.toggle_theme, padx=10, pady=8,
+                     font=("Segoe UI", 11, "bold")).pack(side="right", padx=(0, 8))
+
+    # ------------------------------------------------------------- Thème
+    def _load_theme(self):
+        """Charge le thème enregistré, sinon suit Windows."""
+        self.dark = True
+        try:
+            cfg = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")),
+                               "JohnsonDownload", "theme.txt")
+            if os.path.isfile(cfg):
+                self.dark = open(cfg).read().strip() == "dark"
+            else:
+                import winreg
+                k = winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                                   r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize")
+                val, _ = winreg.QueryValueEx(k, "AppsUseLightTheme")
+                self.dark = not val
+        except Exception:
+            pass
+        self._apply_theme()
+
+    def _apply_theme(self):
+        global BG, CARD, TEXT, MUTED
+        if self.dark:
+            BG, CARD, TEXT, MUTED = "#0f1220", "#1b1f33", "#e8ebff", "#8a90b0"
+        else:
+            BG, CARD, TEXT, MUTED = "#f4f6fb", "#ffffff", "#1a1d29", "#6a7090"
+
+    def toggle_theme(self):
+        self.dark = not self.dark
+        try:
+            cfg = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")),
+                               "JohnsonDownload", "theme.txt")
+            os.makedirs(os.path.dirname(cfg), exist_ok=True)
+            open(cfg, "w").write("dark" if self.dark else "light")
+        except Exception:
+            pass
+        # Reconstruire l'interface (méthode simple et fiable)
+        for w in self.root.winfo_children():
+            w.destroy()
+        self.root.configure(bg=BG)
+        self.action_buttons.clear()
+        self._build_styles()
+        self._build_ui()
+
+    # ------------------------------------------------------------- File d'attente
+    def add_to_queue(self, url, fmt, title=""):
+        self.queue.append({"url": url, "fmt": fmt, "title": title})
+        self.log(f"Ajouté à la file ({len(self.queue)}) : {title or url}")
+        if not self.queue_running:
+            self._run_queue()
+
+    def _run_queue(self):
+        if not self.queue:
+            self.queue_running = False
+            self.set_status("File d'attente terminée.", GREEN)
+            return
+        self.queue_running = True
+        item = self.queue[0]
+        self.set_status(f"File : {len(self.queue)} élément(s) restant(s)…", MUTED)
+        threading.Thread(target=self._download, args=(item["url"], item["fmt"], True),
+                         daemon=True).start()
+
+    # ------------------------------------------------------------- Historique
+    def _build_history_tab(self, tab):
+        pad = tk.Frame(tab, bg=BG)
+        pad.pack(fill="both", expand=True, padx=4, pady=14)
+        head = tk.Frame(pad, bg=BG)
+        head.pack(fill="x")
+        self._label(head, "🕘  Historique des téléchargements", 13, True).pack(side="left")
+        self._button(head, "🗑 Vider", self.clear_history, padx=10, pady=4,
+                     font=("Segoe UI", 9)).pack(side="right")
+        cols = ("title", "fmt", "url")
+        table = tk.Frame(pad, bg=CARD)
+        table.pack(fill="both", expand=True, pady=(10, 0))
+        self.hist_tree = ttk.Treeview(table, columns=cols, show="headings",
+                                      selectmode="browse", height=10)
+        self.hist_tree.heading("title", text="Fichier")
+        self.hist_tree.heading("fmt", text="Format")
+        self.hist_tree.heading("url", text="Lien source")
+        self.hist_tree.column("title", width=260, anchor="w")
+        self.hist_tree.column("fmt", width=90, anchor="center")
+        self.hist_tree.column("url", width=280, anchor="w")
+        sb = ttk.Scrollbar(table, orient="vertical", command=self.hist_tree.yview)
+        self.hist_tree.configure(yscrollcommand=sb.set)
+        self.hist_tree.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        row = tk.Frame(pad, bg=BG)
+        row.pack(fill="x", pady=(8, 0))
+        self._button(row, "🔁 Retélécharger la sélection",
+                     self.redownload_history, bg=ACCENT, fg="white").pack(side="right")
+
+    def add_history(self, title, url, fmt):
+        self.history.insert(0, {"title": title, "url": url, "fmt": fmt})
+        self.history = self.history[:100]
+        try:
+            self._refresh_history()
+        except Exception:
+            pass
+
+    def _refresh_history(self):
+        if not hasattr(self, "hist_tree"):
+            return
+        self.hist_tree.delete(*self.hist_tree.get_children())
+        for i, h in enumerate(self.history):
+            self.hist_tree.insert("", "end", iid=str(i),
+                                  values=(h["title"], h["fmt"], h["url"]))
+
+    def clear_history(self):
+        self.history.clear()
+        self._refresh_history()
+
+    def redownload_history(self):
+        sel = self.hist_tree.selection()
+        if not sel:
+            messagebox.showinfo(APP_NAME, "Sélectionnez d'abord un élément de l'historique.")
+            return
+        h = self.history[int(sel[0])]
+        self._start(h["url"], h["fmt"])
 
     # ---- Onglet 1 : coller un lien
     def _build_download_tab(self, tab):
@@ -500,6 +629,10 @@ class JohnsonDownload:
                      lambda idx=index: self._download_index(idx),
                      bg=GREEN, fg="white", hover="#27ae60", padx=10, pady=5,
                      font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(6, 0))
+        self._button(info, "➕ Ajouter à la file",
+                     lambda idx=index: self._queue_index(idx),
+                     padx=10, pady=4, font=("Segoe UI", 9)
+                     ).pack(anchor="w", pady=(2, 0))
 
         # --- Chargement de la grande image en arrière-plan
         thumb = r.get("thumb")
@@ -530,6 +663,12 @@ class JohnsonDownload:
             return
         item = self.all_results[index]
         self._start(item["url"], self.search_format_var.get())
+
+    def _queue_index(self, index):
+        if index >= len(self.all_results):
+            return
+        item = self.all_results[index]
+        self.add_to_queue(item["url"], self.search_format_var.get(), item.get("title", ""))
 
     def _on_cards_wheel_cleanup(self):
         pass
@@ -655,6 +794,8 @@ class JohnsonDownload:
                 self.set_status(msg, RED)
                 messagebox.showerror(APP_NAME, msg)
             self.log(msg)
+            if ok and "✅" in msg:
+                self.add_history(msg.split("✅", 1)[1].strip(" :"), self._last_url or "", self._last_fmt or "")
         self.root.after(0, _do)
 
     # ------------------------------------------------------------- Recherche
@@ -761,12 +902,14 @@ class JohnsonDownload:
 
     def _start(self, url, fmt):
         self.cancel_flag = False
+        self._last_url = url
+        self._last_fmt = fmt
         self.set_busy(True)
         self.progress.configure(value=0)
         self.set_status("Démarrage...", MUTED)
         threading.Thread(target=self._download, args=(url, fmt), daemon=True).start()
 
-    def _download(self, url, fmt):
+    def _download(self, url, fmt, from_queue=False):
         try:
             if fmt == FMT_DIRECT or (fmt == FMT_AUTO and is_direct_url(url)):
                 ok, msg = self._download_direct(url)
@@ -775,12 +918,22 @@ class JohnsonDownload:
                 if ok is False and fmt == FMT_AUTO and not self.cancel_flag:
                     self.log("Aucune vidéo détectée, essai en téléchargement direct...")
                     ok, msg = self._download_direct(url)
+            if from_queue and self.queue:
+                done_item = self.queue.pop(0)
+                self.add_history(msg.strip("✅ Téléchargé : ").strip("✅ Fichier enregistré : ")
+                                 or done_item["title"], done_item["url"], done_item["fmt"])
             self._finish(ok, msg)
+            if from_queue:
+                # passe au suivant après un court délai (laisse l'UI respirer)
+                self.root.after(800, self._run_queue)
         except Exception as e:
             if self.cancel_flag:
                 self._finish(None, "Téléchargement annulé.")
             else:
                 self._finish(False, f"Erreur : {e}")
+            if from_queue and self.queue:
+                self.queue.pop(0)
+                self.root.after(800, self._run_queue)
 
     def _hook(self, d):
         if self.cancel_flag:
