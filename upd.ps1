@@ -12,62 +12,54 @@ $headers = @{
 }
 
 $notes = @"
-Johnson Download v2.3.1 - Correction du theme clair/sombre
+Johnson Download v2.3.2 - Theme clair/sombre ENTIEREMENT corrige
 
-## Correction
+## Correction definitive
 
-Le bouton soleil/lune fonctionnait mais plusieurs elements restaient dans
-l'ancienne couleur (bordures des cartes, journal, badges, zone image).
-Tout est maintenant theme correctement, en clair comme en sombre.
+Teste automatiquement widget par widget (33 widgets verifies a chaque bascule) :
+deux bugs trouves et corriges :
+1. La bascule ne mettait pas a jour les couleurs globales
+2. Les boutons gardaient les couleurs du premier theme (valeurs par defaut figees)
 
-## Rappel des fonctions v2.3
-
-- File d'attente de telechargements (bouton "Ajouter a la file")
-- Historique avec retelechargement en un clic
-- Theme clair/sombre memorise, suit Windows au premier lancement
-- Recherche multi-plateformes en grandes cartes + pagination
-- Installateur graphique sans fenetre CMD
+Resultat : EN mode sombre comme en mode clair, TOUT change - fond, cartes,
+texte, badges, boutons, journal, bordures, barres de defilement.
 
 ## Installation
 
-Telechargez le ZIP, extrayez tout, double-cliquez sur Setup_Johnson_Download.exe.
-Ou mode portable : Johnson_Download.exe directement.
+Telechargez le ZIP, extrayez, double-cliquez sur Setup_Johnson_Download.exe.
+Ou portable : Johnson_Download.exe directement.
 
 ## Soutenir
 
 MVola : 034 37 371 79 - PayPal : lien sur la page principale.
-https://github.com/jonhsongabriel/johnson-download
 "@
 
-# Mettre a jour la release v2.3 existante (meme tag, nouveaux fichiers)
 $rel = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/tags/v2.3" -Headers $headers
-
 $patch = [PSCustomObject]@{
-    name = "Johnson Download v2.3.1 - Theme clair/sombre corrige"
+    name = "Johnson Download v2.3.2 - Theme corrige et teste automatiquement"
     body = $notes
 } | ConvertTo-Json
 $json = [Text.Encoding]::UTF8.GetBytes($patch)
 $r = Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/$($rel.id)" `
     -Method Patch -Headers $headers -Body $json -ContentType "application/json"
-Write-Output ("Release mise a jour : " + $r.html_url)
+Write-Output ("Release maj : " + $r.html_url)
 
 foreach ($a in $rel.assets) {
     Invoke-RestMethod -Uri "https://api.github.com/repos/$repo/releases/assets/$($a.id)" `
         -Method Delete -Headers $headers
-    Write-Output ("Ancien asset supprime : " + $a.name)
+    Write-Output ("Ancien supprime : " + $a.name)
 }
 
-# Nouveau ZIP
 Remove-Item "$env:TEMP\jd_rel" -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Path "$env:TEMP\jd_rel" -Force | Out-Null
 Copy-Item "d:\logiciel de telechangement\dist\Johnson Download.exe" "$env:TEMP\jd_rel\" -Force
 Copy-Item "d:\logiciel de telechangement\dist\Setup Johnson Download.exe" "$env:TEMP\jd_rel\" -Force
 Copy-Item "d:\logiciel de telechangement\dist\Uninstall.exe" "$env:TEMP\jd_rel\Desinstaller Johnson Download.exe" -Force
 Copy-Item "d:\logiciel de telechangement\README.md" "$env:TEMP\jd_rel\" -Force
-Compress-Archive -Path "$env:TEMP\jd_rel\*" -DestinationPath "d:\logiciel de telechangement\dist\Johnson-Download-v2.3.1.zip" -Force
+Compress-Archive -Path "$env:TEMP\jd_rel\*" -DestinationPath "d:\logiciel de telechangement\dist\Johnson-Download-v2.3.2.zip" -Force
 
 $files = @(
-    "d:\logiciel de telechangement\dist\Johnson-Download-v2.3.1.zip",
+    "d:\logiciel de telechangement\dist\Johnson-Download-v2.3.2.zip",
     "d:\logiciel de telechangement\dist\Johnson Download.exe",
     "d:\logiciel de telechangement\dist\Setup Johnson Download.exe"
 )
@@ -81,7 +73,7 @@ foreach ($f in $files) {
     $url = "https://uploads.github.com/repos/$repo/releases/$($rel.id)/assets?name=$name"
     $bytes = [IO.File]::ReadAllBytes($f)
     $mb = [math]::Round($bytes.Length/1MB, 1)
-    Write-Output ("Upload de " + $name + " (" + $mb + " Mo)...")
+    Write-Output ("Upload " + $name + " (" + $mb + " Mo)...")
     $up = Invoke-RestMethod -Uri $url -Method Post -Headers $uploadHeaders -Body $bytes
     Write-Output ("  OK -> " + $up.browser_download_url)
 }

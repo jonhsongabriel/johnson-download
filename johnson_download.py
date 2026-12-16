@@ -244,8 +244,11 @@ class JohnsonDownload:
                     bordercolor=CARD, lightcolor=BORDER, darkcolor=BORDER,
                     arrowcolor=MUTED)
 
-    def _button(self, parent, text, command, bg=CARD, fg=TEXT, hover=None,
+    def _button(self, parent, text, command, bg=None, fg=None, hover=None,
                 font=("Segoe UI", 10, "bold"), padx=14, pady=8, action=False):
+        # Valeurs lues À L'APPEL (suit le thème) — pas à la définition
+        bg = bg or CARD
+        fg = fg or TEXT
         hover = hover or ACCENT_HOVER
         b = tk.Button(parent, text=text, command=command, bg=bg, fg=fg,
                       activebackground=hover, activeforeground="white",
@@ -381,6 +384,7 @@ class JohnsonDownload:
             open(cfg, "w").write("dark" if self.dark else "light")
         except Exception:
             pass
+        self._apply_theme()  # met à jour les globales BG/CARD/TEXT avant reconstruction
         # Reconstruire l'interface (méthode simple et fiable)
         for w in self.root.winfo_children():
             w.destroy()
