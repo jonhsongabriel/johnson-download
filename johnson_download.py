@@ -30,7 +30,7 @@ except ImportError:
 
 # ---------------------------------------------------------------- Constantes
 APP_NAME = "Johnson Download"
-APP_VERSION = "2.4.0"
+APP_VERSION = "2.5.0"
 
 PAYPAL_URL = "https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com"
 SPONSOR_URL = "https://github.com/sponsors/jonhsongabriel"
@@ -112,6 +112,49 @@ def find_ffmpeg():
     return shutil.which("ffmpeg")
 
 
+# Dossiers de classement automatique
+CATEGORY_FOLDERS = {
+    "Videos": (".mp4", ".mkv", ".avi", ".mov", ".webm", ".flv", ".ts"),
+    "Musique": (".mp3", ".wav", ".ogg", ".flac", ".m4a", ".aac", ".wma", ".opus"),
+    "Images": (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg", ".ico"),
+    "Documents": (".pdf", ".txt", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".csv"),
+    "Logiciels": (".exe", ".msi", ".apk"),
+    "Archives": (".zip", ".rar", ".7z", ".tar", ".gz", ".iso"),
+}
+
+def category_for(filename):
+    """Renvoie le sous-dossier de classement pour un fichier ('' si inconnu)."""
+    ext = os.path.splitext(filename.lower())[1]
+    for folder, exts in CATEGORY_FOLDERS.items():
+        if ext in exts:
+            return folder
+    return ""
+
+
+def notify_windows(title, message):
+    """Notification toast Windows 10/11, silencieuse si indisponible."""
+    try:
+        from ctypes import windll
+        windll.wscript  # noqa
+    except Exception:
+        pass
+    try:
+        import subprocess
+        ps = ("[Windows.UI.Notifications.ToastNotificationManager, "
+              "Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; "
+              "$t = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent(" 
+              "[Windows.UI.Notifications.ToastTemplateType]::ToastText02); "
+              "$t.GetElementsByTagName('text').Item(0).InnerText = '{t}'; "
+              "$t.GetElementsByTagName('text').Item(1).InnerText = '{m}'; "
+              "[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('Johnson Download').Show(" 
+              "[Windows.UI.Notifications.ToastNotification]::new($t))"
+              ).format(t=title.replace("'", ""), m=message.replace("'", ""))
+        subprocess.run(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps],
+                       creationflags=0x08000000, timeout=10)
+    except Exception:
+        pass
+
+
 def is_direct_url(url):
     """Vrai si le lien pointe directement vers un fichier (image, pdf, zip...)."""
     parsed = urlparse(url)
@@ -150,6 +193,10 @@ def build_ytdlp_opts(fmt, outdir, ffmpeg_path, hook):
     opts = {
         "outtmpl": os.path.join(outdir, "%(title).150s.%(ext)s"),
         "progress_hooks": [hook],
+        "concurrent_fragment_downloads": 4,  # multi-connexions accélérées
+        "retries": 10,                        # reprise auto après coupure
+        "fragment_retries": 10,
+        "continuedl": True,                   # reprend un téléchargement partiel
         "noplaylist": True,
         "windowsfilenames": True,
         "quiet": True,
@@ -423,8 +470,20 @@ class JohnsonDownload:
         head = tk.Frame(pad, bg=BG)
         head.pack(fill="x")
         self._label(head, "🕘  Historique des téléchargements", 13, True).pack(side="left")
+        self._button(head, "📤 Export CSV", self.export_history, padx=10, pady=4,
+                     font=("Segoe UI", 9)).pack(side="right", padx=(0, 6))
         self._button(head, "🗑 Vider", self.clear_history, padx=10, pady=4,
                      font=("Segoe UI", 9)).pack(side="right")
+        # Barre de recherche dans l'historique
+        srow = tk.Frame(pad, bg=BG)
+        srow.pack(fill="x", pady=(8, 0))
+        self.hist_search_var = tk.StringVar()
+        e = self._entry(srow, font=("Segoe UI", 10))
+        e.pack(side="left", fill="x", expand=True, ipady=5)
+        e.insert(0, "")
+        e.configure(textvariable=self.hist_search_var)
+        self.hist_search_var.trace_add("write", lambda *a: self._refresh_history())
+        self._label(srow, "🔍 Filtrer :", 9, color=MUTED).pack(side="left")
         cols = ("title", "fmt", "url")
         table = tk.Frame(pad, bg=CARD)
         table.pack(fill="both", expand=True, pady=(10, 0))
@@ -457,9 +516,35 @@ class JohnsonDownload:
         if not hasattr(self, "hist_tree"):
             return
         self.hist_tree.delete(*self.hist_tree.get_children())
+        filt = ""
+        try:
+            filt = self.hist_search_var.get().lower()
+        except Exception:
+            pass
         for i, h in enumerate(self.history):
+            if filt and filt not in h["title"].lower() and filt not in h["url"].lower():
+                continue
             self.hist_tree.insert("", "end", iid=str(i),
                                   values=(h["title"], h["fmt"], h["url"]))
+
+    def export_history(self):
+        if not self.history:
+            messagebox.showinfo(APP_NAME, "L'historique est vide.")
+            return
+        from tkinter import filedialog
+        import csv
+        f = filedialog.asksaveasfilename(defaultextension=".csv",
+                                         filetypes=[("CSV", "*.csv")],
+                                         initialfile="historique_johnson.csv")
+        if not f:
+            return
+        with open(f, "w", newline="", encoding="utf-8-sig") as fh:
+            w = csv.writer(fh)
+            w.writerow(["Fichier", "Format", "Lien source"])
+            for h in self.history:
+                w.writerow([h["title"], h["fmt"], h["url"]])
+        self.log(f"Historique exporté : {f}")
+        messagebox.showinfo(APP_NAME, f"✅ Historique exporté :\n{f}")
 
     def clear_history(self):
         self.history.clear()
@@ -805,6 +890,8 @@ class JohnsonDownload:
 
     def _finish(self, ok, msg):
         """ok = True (réussi), False (erreur), None (annulé)."""
+        if ok:
+            notify_windows(APP_NAME, msg.replace("✅ ", ""))  # toast Windows
         def _do():
             self.set_busy(False)
             if ok:
@@ -1038,14 +1125,43 @@ class JohnsonDownload:
                     if ctype == "text/html":
                         filename += ".html"
                 total = int(r.headers.get("Content-Length", 0))
-                path = os.path.join(self.download_dir, filename)
+                # Classement automatique : Vidéos / Musique / Images…
+                sub = category_for(filename)
+                target_dir = os.path.join(self.download_dir, sub) if sub else self.download_dir
+                os.makedirs(target_dir, exist_ok=True)
+                path = os.path.join(target_dir, filename)
                 base, ext = os.path.splitext(path)
                 i = 1
                 while os.path.exists(path):
                     path = f"{base}({i}){ext}"
                     i += 1
                 done = 0
-                with open(path, "wb") as fh:
+                part = path + ".part"
+                # Reprise : si un .part existe et que le serveur supporte Range
+                if os.path.exists(part) and total:
+                    already = os.path.getsize(part)
+                    if 0 < already < total:
+                        self.log(f"Reprise à {already/1e6:.1f} Mo...")
+                        rh = dict(headers)
+                        rh["Range"] = f"bytes={already}-"
+                        try:
+                            with requests.get(url, headers=rh, stream=True,
+                                              timeout=30) as r2:
+                                if r2.status_code == 206:
+                                    with open(part, "ab") as fh:
+                                        for chunk in r2.iter_content(chunk_size=65536):
+                                            if self.cancel_flag:
+                                                raise InterruptedError
+                                            fh.write(chunk)
+                                            done = already + (
+                                                fh.tell() if hasattr(fh, 'tell') else 0)
+                                os.replace(part, path)
+                                self.set_progress(100)
+                                return True, (f"✅ Fichier enregistré (reprise) : "
+                                              f"{os.path.basename(path)}")
+                        except Exception:
+                            pass  # on repart de zéro plus bas
+                with open(part, "wb") as fh:
                     for chunk in r.iter_content(chunk_size=65536):
                         if self.cancel_flag:
                             raise InterruptedError
@@ -1056,13 +1172,10 @@ class JohnsonDownload:
                             self.set_status(f"Téléchargement... {done/1e6:.1f} / {total/1e6:.1f} Mo")
                         else:
                             self.set_status(f"Téléchargement... {done/1e6:.1f} Mo")
+                os.replace(part, path)
         except InterruptedError:
-            if path and os.path.exists(path):
-                os.remove(path)
-            return None, "Téléchargement annulé."
+            return None, "Téléchargement annulé (reprise possible)."
         except Exception as e:
-            if path and os.path.exists(path):
-                os.remove(path)
             return False, f"Téléchargement impossible : {e}"
         self.set_progress(100)
         return True, f"✅ Fichier enregistré : {os.path.basename(path)}"
