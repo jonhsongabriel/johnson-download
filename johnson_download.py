@@ -16,6 +16,14 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from urllib.parse import unquote, urlparse
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    from core.security import SecurityError, sha256_file, validate_url
+    from storage import db as store
+    HAS_MODULES = True
+except ImportError:
+    HAS_MODULES = False
+
 try:
     import requests
 except ImportError:
@@ -30,7 +38,7 @@ except ImportError:
 
 # ---------------------------------------------------------------- Constantes
 APP_NAME = "Johnson Download"
-APP_VERSION = "2.5.0"
+APP_VERSION = "2.6.0"  # Phase 3 CDC 3.0 : sécurité (anti-SSRF, SHA-256) + SQLite
 
 PAYPAL_URL = "https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com"
 SPONSOR_URL = "https://github.com/sponsors/jonhsongabriel"
@@ -251,6 +259,13 @@ class JohnsonDownload:
         self.queue = []          # file d'attente [{url, fmt, title}]
         self.queue_running = False
         self.history = []        # [{title, url, fmt}]
+        if HAS_MODULES:
+            # Download Memory (CDC §5.4) : historique persistant SQLite
+            try:
+                self.history = [{"title": h["title"], "url": h["url"],
+                                 "fmt": h["fmt"]} for h in store.get_history()]
+            except Exception:
+                pass
         self._load_theme()
         self.search_results = []
         self.action_buttons = []
@@ -895,6 +910,18 @@ class JohnsonDownload:
             self.set_busy(False)
             if ok:
                 self.set_status(msg, GREEN)
+                # Download Passport allégé : SHA-256 du dernier fichier (CDC §7.A)
+                if HAS_MODULES and self._last_path and os.path.isfile(self._last_path):
+                    try:
+                        digest = sha256_file(self._last_path)
+                        store.add_history(
+                            os.path.basename(self._last_path), self._last_url or "",
+                            self._last_fmt or "", digest,
+                            os.path.getsize(self._last_path), self._last_path)
+                    except Exception as e:
+                        self.log(f"SHA-256 impossible : {e}")
+            elif ok is None:
+                self.set_status(msg, MUTED)
             elif ok is None:
                 self.set_status(msg, MUTED)
             else:
@@ -1035,6 +1062,7 @@ class JohnsonDownload:
         self.cancel_flag = False
         self._last_url = url
         self._last_fmt = fmt
+        self._last_path = ""
         self.set_busy(True)
         self.progress.configure(value=0)
         self.set_status("Démarrage...", MUTED)
@@ -1103,9 +1131,31 @@ class JohnsonDownload:
                 return None, "Téléchargement annulé."
             return False, f"Téléchargement impossible : {e}"
         title = (info or {}).get("title", "fichier")
+        # yt-dlp connaît le chemin final du fichier
+        try:
+            final = (info or {}).get("requested_downloads") or []
+            if final and final[0].get("filepath"):
+                self._last_path = final[0]["filepath"]
+        except Exception:
+            pass
         return True, f"✅ Téléchargé : {title}"
 
     def _download_direct(self, url):
+        # Sécurité : validation anti-SSRF avant toute requête (CDC §9)
+        if HAS_MODULES:
+            try:
+                url = validate_url(url)
+            except SecurityError as e:
+                return False, f"🛑 Lien refusé par la sécurité : {e}"
+            # Espace disque (CDC §4)
+            try:
+                usage = shutil.disk_usage(self.download_dir)
+                if usage.free < 200 * 1024 * 1024:  # < 200 Mo libres
+                    return False, ("🛑 Espace disque insuffisant : "
+                                   f"{usage.free/1e9:.2f} Go libres "
+                                   "(200 Mo minimum requis).")
+            except Exception:
+                pass
         self.log(f"Téléchargement direct : {url}")
         headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
         path = None
@@ -1172,6 +1222,7 @@ class JohnsonDownload:
                         else:
                             self.set_status(f"Téléchargement... {done/1e6:.1f} Mo")
                 os.replace(part, path)
+                self._last_path = path
         except InterruptedError:
             return None, "Téléchargement annulé (reprise possible)."
         except Exception as e:
