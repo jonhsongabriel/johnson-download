@@ -10,8 +10,7 @@ Collez un lien (ou recherchez), cliquez, c'est téléchargé. 🚀
 
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?logo=windows11&logoColor=white)](https://github.com/jonhsongabriel/johnson-download)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.8%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
-[![Télécharger](https://img.shields.io/badge/Download-.exe%20pr%C3%AAt%20%C3%A0%20l'emploi-success)](https://github.com/jonhsongabriel/johnson-download/releases/latest)
+[![Télécharger](https://img.shields.io/badge/T%C3%A9l%C3%A9charger-Setup.exe-success)](https://github.com/jonhsongabriel/johnson-download/releases/latest)
 
 </div>
 
@@ -25,13 +24,14 @@ Collez un lien (ou recherchez), cliquez, c'est téléchargé. 🚀
 
 ## 💡 À propos
 
-**Johnson Download** est une application de bureau Windows gratuite et open-source.
-L'interface tient en **deux onglets** :
+**Johnson Download** est une application de bureau Windows gratuite et open-source, organisée en **4 onglets** :
 
 | Onglet | Ce que vous faites |
 |---|---|
-| ⬇️ **Télécharger un lien** | Vous collez un lien, vous choisissez le format, vous cliquez sur *Télécharger*. |
-| 🔍 **Rechercher** | Vous tapez un mot-clé (YouTube ou SoundCloud), vous voyez la liste des résultats **avec l'image miniature** (titre, chaîne, durée, vignette), vous téléchargez celui que vous voulez. |
+| ⬇️ **Télécharger un lien** | Vous collez un lien, vous choisissez le format, vous cliquez sur *Télécharger maintenant*. Le bouton **🔍 Inspecter** analyse le lien avant de télécharger. |
+| 🔍 **Rechercher** | Vous tapez un mot-clé : liste de résultats avec **miniature**, titre, chaîne et durée, pagination, puis téléchargement du résultat choisi. |
+| 🕘 **Historique** | Tous vos téléchargements, avec filtre et export CSV. |
+| ⚙️ **Automation** | Règles « Quand… alors… » sans programmer (classement, empreinte SHA-256, notification…). |
 
 | Type de contenu | Méthode | Sortie |
 |---|---|---|
@@ -43,56 +43,52 @@ L'interface tient en **deux onglets** :
 
 ## ✨ Fonctionnalités
 
-- ✅ **Deux onglets clairs** : coller un lien, ou rechercher et choisir
-- ✅ **Vraie recherche intégrée** (YouTube / SoundCloud) avec liste de résultats
-- ✅ **Vignettes (images)** affichées dans les résultats de recherche 🖼️
-- ✅ **Détection automatique** du type de lien (vidéo, audio, fichier direct)
-- ✅ **Lien pré-rempli** automatiquement si vous venez d'en copier un
-- ✅ Choix de la qualité : meilleure, 1080p, 720p, ou **MP3 192 kbps**
-- ✅ Progression en temps réel, bouton **Annuler**, journal d'activité
-- ✅ Choix du **dossier de destination** + bouton « Ouvrir »
-- ✅ Les liens directs n'écrasent **jamais** un fichier existant (`fichier(1).pdf`…)
-- ✅ Une seule vidéo à la fois (pas de playlist téléchargée par erreur)
-- ✅ Portable : copiez l'exe où vous voulez
-- ✅ Aucune publicité, aucun compte, aucune collecte de données par l'application
+- ✅ **Coller un lien et télécharger** — détection automatique du type (vidéo, audio, fichier direct)
+- ✅ **Recherche intégrée** (« Tout », YouTube, SoundCloud) avec miniatures et pagination
+- ✅ **Qualité au choix** : meilleure, 1080p, 720p, ou **MP3 192 kbps**
+- ✅ **Reprise automatique** des téléchargements interrompus (fichiers `.part`)
+- ✅ **Notifications Windows** à la fin d'un téléchargement
+- ✅ **Classement automatique** par dossiers (Vidéos, Musique, Images…)
+- ✅ **Historique** avec filtre et **export CSV**
+- ✅ **Link Inspector** : domaine, type, taille annoncée, redirections et avertissements avant de télécharger
+- ✅ **Download Passport, Timeline et Collections** pour retrouver et organiser vos téléchargements
+- ✅ **Automation Studio** : règles Quand/Alors activables et désactivables
+- ✅ **Sécurité** : liens vers `localhost` et réseaux privés refusés (anti-SSRF), empreinte **SHA-256**, vérification de l'espace disque
+- ✅ Thème clair / sombre, progression en temps réel, bouton **Annuler**
+- ✅ Vos données restent **sur votre ordinateur** (`%APPDATA%\JohnsonDownload`)
+- ✅ Aucune publicité, aucun compte
 
 ---
 
 ## 📥 Installation
 
-### ✅ Option 1 — Assistant d'installation (le plus simple)
-
-1. Téléchargez le projet : bouton vert **Code** → **Download ZIP**, puis **dézippez-le**
-   *(clic droit → Extraire tout)*
-2. Double-cliquez sur **`Installer Johnson Download`**
-3. Une **fenêtre d'installation** s'ouvre (aucune fenêtre noire). **Cochez ou décochez** ce que vous voulez :
-   - ☑ Créer un raccourci sur le **Bureau**
-   - ☑ Ajouter au **menu Démarrer**
-   - ☑ Installer **FFmpeg** (pour le MP3 et la meilleure qualité vidéo)
-   - ☑ **Lancer** Johnson Download à la fin
-4. Cliquez sur **Installer**, attendez la fin, puis sur **Terminer**.
-
-> 🐍 Python est nécessaire au fonctionnement : si votre ordinateur n'en a pas, l'assistant l'installe
-> automatiquement (case « Python » cochée et verrouillée).
->
-> 🛡️ Si Windows affiche un avertissement de sécurité (« Windows a protégé votre ordinateur », ou
-> « Ouvrir le fichier — Avertissement de sécurité ») : cliquez sur **Informations complémentaires** →
-> **Exécuter quand même** / **Ouvrir**. Les fichiers d'installation sont des scripts lisibles avec le Bloc-notes.
-> Certains antivirus se méfient des scripts : l'option 2 (`.exe`) évite ce souci.
->
-> 🗑️ **Désinstaller** : *Paramètres Windows → Applications → Johnson Download*, ou `Desinstaller.vbs`
-> dans `%LOCALAPPDATA%\Johnson Download` (vos fichiers téléchargés sont conservés).
-
-### Option 2 — Exécutable `.exe` (aucun Python requis)
+### ✅ Option 1 — Installateur Windows (recommandé)
 
 1. Ouvrez la page **[Releases](https://github.com/jonhsongabriel/johnson-download/releases/latest)**
-2. Téléchargez **`Johnson Download.exe`** (FFmpeg est inclus) et double-cliquez dessus
-3. *(Optionnel)* Clic droit → **Envoyer vers → Bureau (créer un raccourci)**
+2. Téléchargez **`Johnson-Download-Setup.exe`** et double-cliquez dessus
+3. L'assistant d'installation s'ouvre (aucune fenêtre noire). **Cochez ou décochez** :
+   - ☑ Créer un raccourci sur le **Bureau**
+   - ☑ Ajouter au **menu Démarrer**
+   - ☐ Lancer au **démarrage de Windows**
+   - ☑ **Lancer** Johnson Download à la fin
+4. Cliquez sur **Suivant**, puis **Installer**, puis **Terminer**
 
-> 🔐 Le fichier `SHA256.txt` de la Release contient l'empreinte de l'exe
-> (`Get-FileHash "Johnson Download.exe" -Algorithm SHA256` dans PowerShell).
-> L'exe n'est pas signé numériquement : SmartScreen ou votre antivirus peut afficher un avertissement
-> (courant avec PyInstaller) → **Informations complémentaires** → **Exécuter quand même**.
+**Rien d'autre à installer** : Python, FFmpeg et le moteur de téléchargement sont déjà inclus.
+Il s'installe pour votre compte seulement (pas besoin d'être administrateur).
+
+> 🛡️ Si Windows affiche « Windows a protégé votre ordinateur » : cliquez sur **Informations
+> complémentaires** → **Exécuter quand même**. Le programme n'est pas signé numériquement
+> (certificat payant), ce qui est normal pour un logiciel libre.
+>
+> 🗑️ **Désinstaller** : *Paramètres Windows → Applications → Johnson Download*. Le désinstalleur
+> propose de supprimer ou non votre historique. Vos fichiers téléchargés ne sont jamais supprimés.
+
+### Option 2 — Version portable (sans installation)
+
+Téléchargez **`Johnson-Download-Portable.exe`** depuis les Releases et double-cliquez : rien n'est installé.
+
+> 🔐 Le fichier `SHA256.txt` des Releases contient l'empreinte de chaque fichier.
+> Vérification dans PowerShell : `Get-FileHash .\Johnson-Download-Setup.exe -Algorithm SHA256`
 
 ### Option 3 — Depuis les sources (développeurs)
 
@@ -103,9 +99,10 @@ pip install -r requirements.txt
 python johnson_download.py
 ```
 
-Pour la conversion **MP3** et la fusion vidéo+son en haute qualité, installez
-[FFmpeg](https://www.gyan.dev/ffmpeg/builds/) (dans le PATH, ou placez `ffmpeg.exe` dans `ffmpeg_bin/`).
-Sans FFmpeg, les vidéos sont téléchargées en fichier unique (qualité limitée) et le MP3 est indisponible.
+**Prérequis** : [Python 3.10+](https://www.python.org/downloads/). Pour la conversion **MP3** et la fusion
+vidéo+son en haute qualité, installez [FFmpeg](https://www.gyan.dev/ffmpeg/builds/) (dans le PATH, ou placez
+`ffmpeg.exe` dans `ffmpeg_bin/`). Sans FFmpeg, les vidéos sont téléchargées en fichier unique (qualité limitée)
+et le MP3 est indisponible.
 
 ---
 
@@ -113,8 +110,8 @@ Sans FFmpeg, les vidéos sont téléchargées en fichier unique (qualité limit�
 
 ### Télécharger un lien
 1. Copiez un lien (Ctrl+C) puis ouvrez l'application — il se colle tout seul *(ou cliquez sur **📋 Coller**)*
-2. Choisissez le **format**
-3. Cliquez sur **⬇️ TÉLÉCHARGER**
+2. *(Facultatif)* Cliquez sur **🔍 Inspecter** pour analyser le lien
+3. Choisissez le **format**, puis cliquez sur **⬇️ TÉLÉCHARGER MAINTENANT**
 
 ### Rechercher
 1. Ouvrez l'onglet **🔍 Rechercher**, tapez un mot-clé, choisissez la source, cliquez sur **Rechercher**
@@ -142,25 +139,31 @@ Pour les liens **directs** (`.jpg`, `.mp3`, `.pdf`, `.zip`…), n'importe quel s
 
 ```
 johnson-download/
-├── johnson_download.py        # Code source (Python + Tkinter)
-├── requirements.txt           # Dépendances Python
+├── johnson_download.py        # Application (Python + Tkinter)
+├── core/                      # Sécurité (anti-SSRF, SHA-256) et Link Inspector
+├── storage/                   # Base SQLite locale (historique, passport, collections)
+├── automation/                # Automation Studio (règles Quand/Alors)
+├── tests/                     # Tests unitaires
+├── installer/
+│   └── johnson_download.iss   # Script de l'installateur Windows (Inno Setup)
 ├── assets/                    # Logo et icône
-├── ffmpeg_bin/                # (vide) placez ffmpeg.exe ici en développement
-├── .github/workflows/release.yml   # Compile l'exe automatiquement
-├── Installer Johnson Download.vbs   # Lance l'assistant d'installation (fenêtre à cocher)
-├── installer.ps1 • desinstaller.ps1 • Desinstaller.vbs   # Assistant et désinstallation
-├── Johnson Download.bat       # Lanceur direct via Python
-└── README.md • LICENSE • CONTRIBUTING.md
+├── docs/                      # Site de présentation (GitHub Pages)
+├── .github/workflows/
+│   ├── release.yml            # Compile Setup.exe + exe portable à chaque tag
+│   └── ci.yml                 # Vérifie le code et lance les tests à chaque push
+├── Johnson Download.bat       # Lanceur direct via Python (développeurs)
+└── README.md • LICENSE • CONTRIBUTING.md • RELEASE_NOTES.md
 ```
 
 ---
 
 ## 🔨 Compilation depuis les sources
 
-**Automatique (GitHub Actions)** : publiez un tag, l'exe est compilé puis ajouté aux Releases.
+**Automatique (GitHub Actions)** : publiez un tag, GitHub compile l'application, l'installateur
+`Johnson-Download-Setup.exe`, la version portable et `SHA256.txt`, puis les ajoute aux Releases.
 
 ```bash
-git tag v2.0.0
+git tag v2.8.2
 git push --tags
 ```
 
@@ -176,7 +179,9 @@ python -m PyInstaller --noconfirm --onefile --windowed ^
     johnson_download.py
 ```
 
-L'exécutable est créé dans `dist\Johnson Download.exe`.
+L'exécutable est créé dans `dist\Johnson Download.exe`. Pour fabriquer aussi l'installateur, installez
+[Inno Setup 6](https://jrsoftware.org/isdl.php) puis lancez
+`ISCC.exe /DAppVersion=2.8.2 installer\johnson_download.iss` (résultat : `dist\Johnson-Download-Setup.exe`).
 
 ---
 
@@ -184,12 +189,12 @@ L'exécutable est créé dans `dist\Johnson Download.exe`.
 
 | Problème | Solution |
 |---|---|
-| « yt-dlp manquant » | `pip install -r requirements.txt` |
-| Erreur SmartScreen | *Informations complémentaires* → *Exécuter quand même* |
-| La vidéo ne se télécharge pas | `pip install -U yt-dlp` (les sites changent souvent) |
-| MP3 impossible en mode sources | Installez FFmpeg (voir Installation, option 2) |
+| Avertissement SmartScreen | *Informations complémentaires* → *Exécuter quand même* |
+| La vidéo ne se télécharge pas | Les sites changent souvent : installez la dernière version depuis les Releases (ou `pip install -U yt-dlp` en mode sources) |
+| MP3 impossible en mode sources | Installez FFmpeg (voir Installation, option 3) |
 | L'antivirus signale l'exe | Faux positif fréquent avec PyInstaller ; comparez l'empreinte `SHA256.txt` ou compilez vous-même |
-| La recherche échoue | Vérifiez votre connexion Internet, puis mettez à jour yt-dlp |
+| La recherche échoue | Vérifiez votre connexion Internet, puis mettez à jour l'application |
+| Un lien est refusé | Les adresses locales et privées (`localhost`, `192.168…`) sont bloquées volontairement |
 
 ---
 
@@ -217,9 +222,6 @@ les mises à jour (les sites changent souvent) et les nouvelles fonctions. Merci
 |---|---|---|
 | 🟡 **MVola** (Telma) | `034 37 371 79` | RATSIMBAHERISON Jonhson |
 
-📲 **Comment faire** : composez `#111#` (MVola) ou ouvrez l'application MVola → *Transfert d'argent* →
-entrez le numéro → montant → confirmez.
-
 **Autres façons d'aider (gratuites)** : ⭐ une étoile sur le dépôt • 🐛 [signaler un bug](https://github.com/jonhsongabriel/johnson-download/issues/new) • 📢 en parler autour de vous.
 
 ---
@@ -227,6 +229,10 @@ entrez le numéro → montant → confirmez.
 ## 📄 Licence
 
 Distribué sous licence **MIT**. Voir [LICENSE](LICENSE).
+
+Johnson Download utilise des programmes tiers distincts : [yt-dlp](https://github.com/yt-dlp/yt-dlp)
+(domaine public) et [FFmpeg](https://ffmpeg.org/) (licence GPL, fourni par
+[BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds)).
 
 <div align="center">
 

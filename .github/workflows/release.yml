@@ -1,6 +1,6 @@
-name: Build Windows exe
+name: Build Windows (exe + installateur)
 
-# Lance la compilation quand vous publiez un tag (ex. : git tag v2.0.0 && git push --tags)
+# Lance la compilation quand vous publiez un tag (ex. : git tag v2.8.2 && git push --tags)
 # ou manuellement depuis l'onglet « Actions ».
 on:
   push:
@@ -18,19 +18,28 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Installer les dépendances
         run: pip install -r requirements.txt pyinstaller
+
+      - name: Lire la version de l'application
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path johnson_download.py -Pattern 'APP_VERSION\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          Write-Host "Version : $v"
 
       - name: Télécharger FFmpeg
         shell: pwsh
         run: |
           Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip" -OutFile ffmpeg.zip
           Expand-Archive ffmpeg.zip -DestinationPath ffmpeg_tmp
+          New-Item -ItemType Directory -Force -Path ffmpeg_bin | Out-Null
           Copy-Item (Get-ChildItem -Recurse ffmpeg_tmp -Filter ffmpeg.exe | Select-Object -First 1).FullName ffmpeg_bin\ffmpeg.exe
 
-      - name: Compiler avec PyInstaller
+      - name: Compiler l'application avec PyInstaller
         shell: pwsh
         run: |
           python -m PyInstaller --noconfirm --onefile --windowed `
@@ -40,23 +49,42 @@ jobs:
             --add-binary "ffmpeg_bin\ffmpeg.exe;." `
             johnson_download.py
 
-      - name: Calculer la somme de contrôle SHA-256
+      - name: Installer Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+
+      - name: Compiler l'installateur (Setup.exe)
         shell: pwsh
         run: |
-          $h = (Get-FileHash "dist\Johnson Download.exe" -Algorithm SHA256).Hash
-          "$h  Johnson Download.exe" | Out-File -Encoding ascii "dist\SHA256.txt"
+          $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          & $iscc "/DAppVersion=${{ steps.ver.outputs.version }}" "installer\johnson_download.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Echec de la compilation de l'installateur" }
+
+      - name: Préparer les fichiers et sommes de contrôle SHA-256
+        shell: pwsh
+        run: |
+          Copy-Item "dist\Johnson Download.exe" "dist\Johnson-Download-Portable.exe"
+          $lines = foreach ($f in @("Johnson-Download-Setup.exe", "Johnson-Download-Portable.exe")) {
+            $h = (Get-FileHash "dist\$f" -Algorithm SHA256).Hash
+            "$h  $f"
+          }
+          $lines | Out-File -Encoding ascii "dist\SHA256.txt"
+          Get-Content "dist\SHA256.txt"
 
       - uses: actions/upload-artifact@v4
         with:
           name: johnson-download-windows
           path: |
-            dist/Johnson Download.exe
+            dist/Johnson-Download-Setup.exe
+            dist/Johnson-Download-Portable.exe
             dist/SHA256.txt
 
       - name: Publier dans les Releases (si tag)
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          body_path: RELEASE_NOTES.md
           files: |
-            dist/Johnson Download.exe
+            dist/Johnson-Download-Setup.exe
+            dist/Johnson-Download-Portable.exe
             dist/SHA256.txt

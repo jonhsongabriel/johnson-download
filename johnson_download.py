@@ -40,7 +40,7 @@ except ImportError:
 
 # ---------------------------------------------------------------- Constantes
 APP_NAME = "Johnson Download"
-APP_VERSION = "2.8.0"  # Phase 4 suite : Automation Studio (CDC §6)
+APP_VERSION = "2.8.2"  # correctif onglet Télécharger + installateur unique
 
 PAYPAL_URL = "https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com"
 SPONSOR_URL = "https://github.com/sponsors/jonhsongabriel"
@@ -727,34 +727,6 @@ class JohnsonDownload:
                      padx=10, pady=8, font=("Segoe UI", 9, "bold")
                      ).pack(side="left", padx=(6, 0))
 
-    def inspect_link(self):
-        """Link Inspector (CDC §5.2) : analyse le lien avant téléchargement."""
-        from core.inspector import human_size, inspect_url
-        url = normalize_url(self.url_entry.get())
-        if not url:
-            messagebox.showwarning(APP_NAME, "Collez d'abord un lien à analyser.")
-            return
-        self.set_status("Analyse du lien...", MUTED)
-
-        def worker():
-            info = inspect_url(url)
-            def _show():
-                lines = [f"Domaine : {info['domain'] or '—'}",
-                         f"Protocole : {info['protocol'] or '—'}",
-                         f"Type : {info['kind'] or info['content_type'] or 'inconnu'}",
-                         f"Fichier annoncé : {info['filename'] or '—'}",
-                         f"Taille annoncée : {human_size(info['size']) or 'inconnue'}",
-                         f"Redirections : {info['redirects']}",
-                         f"État : {'✅ accessible' if info['ok'] else '❌ ' + (info['error'] or 'inaccessible')}"]
-                if info["warnings"]:
-                    lines.append("")
-                    lines += ["⚠ " + w for w in info["warnings"]]
-                messagebox.showinfo("🔍 Link Inspector", "\n".join(lines))
-                self.set_status("Analyse terminée." if info["ok"] else "⚠ Le lien pose problème.",
-                                GREEN if info["ok"] else MUTED)
-            self.root.after(0, _show)
-        threading.Thread(target=worker, daemon=True).start()
-
         self._label(inner, "2.  Choisissez le format", 11, True).pack(anchor="w")
         self.format_var = tk.StringVar(value=FMT_AUTO)
         ttk.Combobox(inner, textvariable=self.format_var, values=FORMATS_LINK,
@@ -784,6 +756,34 @@ class JohnsonDownload:
         self._label(pad, "Fonctionne avec YouTube, TikTok, Facebook, Instagram, X…\n"
                          "et avec les liens directs (image, PDF, ZIP, APK…).",
                     9, color=MUTED, justify="left").pack(anchor="w", pady=(10, 0))
+
+    def inspect_link(self):
+        """Link Inspector (CDC §5.2) : analyse le lien avant téléchargement."""
+        from core.inspector import human_size, inspect_url
+        url = normalize_url(self.url_entry.get())
+        if not url:
+            messagebox.showwarning(APP_NAME, "Collez d'abord un lien à analyser.")
+            return
+        self.set_status("Analyse du lien...", MUTED)
+
+        def worker():
+            info = inspect_url(url)
+            def _show():
+                lines = [f"Domaine : {info['domain'] or '—'}",
+                         f"Protocole : {info['protocol'] or '—'}",
+                         f"Type : {info['kind'] or info['content_type'] or 'inconnu'}",
+                         f"Fichier annoncé : {info['filename'] or '—'}",
+                         f"Taille annoncée : {human_size(info['size']) or 'inconnue'}",
+                         f"Redirections : {info['redirects']}",
+                         f"État : {'✅ accessible' if info['ok'] else '❌ ' + (info['error'] or 'inaccessible')}"]
+                if info["warnings"]:
+                    lines.append("")
+                    lines += ["⚠ " + w for w in info["warnings"]]
+                messagebox.showinfo("🔍 Link Inspector", "\n".join(lines))
+                self.set_status("Analyse terminée." if info["ok"] else "⚠ Le lien pose problème.",
+                                GREEN if info["ok"] else MUTED)
+            self.root.after(0, _show)
+        threading.Thread(target=worker, daemon=True).start()
 
     # ---- Onglet 2 : recherche réelle
     def _build_search_tab(self, tab):

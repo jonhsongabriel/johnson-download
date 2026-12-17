@@ -1,53 +1,21 @@
-Johnson Download v2.1 — Vignettes + Installateur graphique
+## Johnson Download — correctifs et installateur unique
 
-## 🆕 Nouveautés
+### 📥 Installation (le plus simple)
+1. Téléchargez **`Johnson-Download-Setup.exe`** (ci-dessous, section *Assets*)
+2. Double-cliquez, cochez vos options (raccourci Bureau, menu Démarrer, démarrage de Windows, lancement final)
+3. Cliquez sur *Installer*, puis *Terminer* — rien d'autre à installer (Python et FFmpeg sont inclus)
 
-🖼️ **Vignettes dans la recherche** : chaque résultat de l'onglet Rechercher affiche maintenant l'image miniature de la vidéo/du son, directement dans la liste.
+Pas envie d'installer ? Prenez **`Johnson-Download-Portable.exe`** : double-clic, c'est lancé.
 
-⚙️ **Vrai installateur graphique** (aucune fenêtre CMD !) :
-- Écran de bienvenue
-- Cases à cocher : raccourci Bureau, menu Démarrer, lancement au démarrage de Windows, lancement à la fin
-- Choix du dossier d'installation
-- Barre de progression + désinstalleur graphique inclus
+> 🛡️ Si Windows SmartScreen affiche un avertissement : **Informations complémentaires** → **Exécuter quand même**
+> (le logiciel libre n'est pas signé numériquement). Les empreintes SHA-256 sont dans `SHA256.txt`.
 
-✨ **Interface améliorée** :
-- En-tête professionnel avec badge de version
-- Carte centrale pour le téléchargement
-- Raccourcis rapides YouTube / TikTok / Facebook / Instagram / X
-- Pourcentage affiché à côté de la barre de progression
-
-## 📥 Installation
-
-**Méthode recommandée :**
-1. Téléchargez `Johnson-Download-v2.1.zip`
-2. Clic droit → **Extraire tout**
-3. Double-cliquez sur **`Setup Johnson Download.exe`**
-4. Suivez l'assistant (cochez vos options) — c'est tout !
-
-**Méthode portable (sans installation) :**
-Double-cliquez simplement sur **`Johnson Download.exe`** dans le dossier extrait.
-
-> 💡 Si Windows SmartScreen affiche un avertissement : cliquez sur
-> **Informations complémentaires** → **Exécuter quand même**.
-> C'est normal pour les applications open-source sans certificat payant.
-
-## 📄 Contenu du ZIP
-
-| Fichier | Rôle |
-|---|---|
-| `Johnson Download.exe` | L'application (59 Mo, tout inclus : FFmpeg, moteur de recherche) |
-| `Setup Johnson Download.exe` | Assistant d'installation graphique |
-| `Desinstaller Johnson Download.exe` | Désinstalleur propre |
-| `README.md` | Documentation complète |
-
-## 📦 Fichiers individuels
-
-Vous pouvez aussi télécharger directement :
-- `Johnson Download.exe` — l'application seule (portable)
-- `Setup Johnson Download.exe` — l'installateur seul (il cherchera l'exe à côté de lui)
+### 🔧 Changements
+- **Correctif** : l'onglet « Télécharger un lien » affiche de nouveau le choix du format et le bouton *Télécharger maintenant* ; le bouton *Inspecter* ne plante plus
+- **Installateur unique** : un vrai `Setup.exe` (assistant graphique, sans fenêtre noire, désinstallation depuis *Paramètres → Applications*) remplace les anciens installateurs
+- Les tests unitaires fonctionnent partout ; une vérification automatique (GitHub Actions) détecte désormais ce type d'erreur avant publication
 
 ---
 
-❤️ **Ce projet est 100 % gratuit.** Si l'application vous est utile,
-un don **MVola** (034 37 371 79) ou **PayPal** me ferait vraiment plaisir —
-les liens sont sur la page principale du dépôt : https://github.com/jonhsongabriel/johnson-download
+❤️ **Ce projet est 100 % gratuit.** Si l'application vous est utile, un don **MVola** (034 37 371 79) ou **PayPal** me ferait vraiment plaisir —
+liens sur la page principale du dépôt : https://github.com/jonhsongabriel/johnson-download
