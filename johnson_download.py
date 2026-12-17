@@ -856,7 +856,7 @@ class JohnsonDownload:
         cols = 2  # 2 cartes par ligne
         for i, r in enumerate(results):
             row, col = divmod(i, cols)
-            self._make_card(self.cards_inner, start + i, r, row, col)
+            self._make_card(self.cards_inner, i, r, row, col)
 
         # Pagination 1 > 2 > 3 ... — style Google : chaque page interroge le réseau
         for w in self.pages_frame.winfo_children():
