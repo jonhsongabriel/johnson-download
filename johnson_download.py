@@ -38,7 +38,7 @@ except ImportError:
 
 # ---------------------------------------------------------------- Constantes
 APP_NAME = "Johnson Download"
-APP_VERSION = "2.6.0"  # Phase 3 CDC 3.0 : sécurité (anti-SSRF, SHA-256) + SQLite
+APP_VERSION = "2.7.0"  # Phase 4 CDC 3.0 : Link Inspector, Passport, Collections
 
 PAYPAL_URL = "https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com"
 SPONSOR_URL = "https://github.com/sponsors/jonhsongabriel"
@@ -516,8 +516,68 @@ class JohnsonDownload:
         sb.pack(side="right", fill="y")
         row = tk.Frame(pad, bg=BG)
         row.pack(fill="x", pady=(8, 0))
+        self._button(row, "🛂 Passport", self.show_passport, bg=PINK, fg="white",
+                     hover="#c93a74").pack(side="right", padx=(6, 0))
         self._button(row, "🔁 Retélécharger la sélection",
                      self.redownload_history, bg=ACCENT, fg="white").pack(side="right")
+        self._button(row, "📁 Ajouter à une collection", self.add_to_collection_ui,
+                     padx=10).pack(side="right", padx=(6, 0))
+
+    def show_passport(self):
+        """Download Passport (CDC §7.A) + Timeline (§7.B)."""
+        sel = self.hist_tree.selection()
+        if not sel:
+            messagebox.showinfo(APP_NAME, "Sélectionnez d'abord un élément de l'historique.")
+            return
+        h = self.history[int(sel[0])]
+        p = store.get_passport(h["title"]) if HAS_MODULES else None
+        if not p:
+            messagebox.showinfo(APP_NAME, "Aucune fiche détaillée pour cet élément.")
+            return
+        from core.inspector import human_size
+        lines = [f"📄 Fichier   : {p['title']}",
+                 f"🔗 URL       : {p['url'] or '—'}",
+                 f"📅 Date      : {p['created_at']}",
+                 f"📦 Taille    : {human_size(p['size'] or 0)}",
+                 f"🔐 SHA-256   : {p['sha256'] or '—'}",
+                 f"💾 Dossier   : {p['path'] or '—'}",
+                 "", "🕘 Chronologie :"]
+        for e in p["events"]:
+            lines.append(f"  • {e['at']} — {e['kind']} {e['detail']}")
+        messagebox.showinfo("🛂 Download Passport", "\n".join(lines))
+
+    def add_to_collection_ui(self):
+        """Download Collections (CDC §7.C)."""
+        sel = self.hist_tree.selection()
+        if not sel:
+            messagebox.showinfo(APP_NAME, "Sélectionnez d'abord un élément de l'historique.")
+            return
+        h = self.history[int(sel[0])]
+        colls = store.list_collections() if HAS_MODULES else []
+        dlg = tk.Toplevel(self.root)
+        dlg.title("📁 Collections")
+        dlg.configure(bg=BG)
+        dlg.transient(self.root)
+        self._label(dlg, "Ajouter à une collection :", 11, True).pack(padx=18, pady=(16, 8))
+        var = tk.StringVar(value=colls[0] if colls else "")
+        cb = ttk.Combobox(dlg, textvariable=var, values=colls + ["➕ Nouvelle collection..."],
+                          state="readonly", width=30)
+        cb.pack(padx=18)
+
+        def confirm():
+            name = var.get()
+            if name == "➕ Nouvelle collection..." or not name:
+                name = ""
+            if not name:
+                dlg.destroy()
+                return
+            store.create_collection(name)
+            store.add_to_collection(name, h["title"])
+            self.log(f"Ajouté à la collection « {name} » : {h['title']}")
+            messagebox.showinfo(APP_NAME, f"✅ Ajouté à la collection « {name} »")
+            dlg.destroy()
+        self._button(dlg, "✅ Ajouter", confirm, bg=ACCENT, fg="white"
+                     ).pack(pady=14)
 
     def add_history(self, title, url, fmt):
         self.history.insert(0, {"title": title, "url": url, "fmt": fmt})
@@ -591,6 +651,37 @@ class JohnsonDownload:
         self.url_entry.pack(side="left", fill="x", expand=True, ipady=9)
         self.url_entry.bind("<Return>", lambda e: self.start_link_download())
         self._button(row, "📋 Coller", self.paste_clipboard).pack(side="left", padx=(8, 0))
+        self._button(row, "🔍 Inspecter", self.inspect_link,
+                     padx=10, pady=8, font=("Segoe UI", 9, "bold")
+                     ).pack(side="left", padx=(6, 0))
+
+    def inspect_link(self):
+        """Link Inspector (CDC §5.2) : analyse le lien avant téléchargement."""
+        from core.inspector import human_size, inspect_url
+        url = normalize_url(self.url_entry.get())
+        if not url:
+            messagebox.showwarning(APP_NAME, "Collez d'abord un lien à analyser.")
+            return
+        self.set_status("Analyse du lien...", MUTED)
+
+        def worker():
+            info = inspect_url(url)
+            def _show():
+                lines = [f"Domaine : {info['domain'] or '—'}",
+                         f"Protocole : {info['protocol'] or '—'}",
+                         f"Type : {info['kind'] or info['content_type'] or 'inconnu'}",
+                         f"Fichier annoncé : {info['filename'] or '—'}",
+                         f"Taille annoncée : {human_size(info['size']) or 'inconnue'}",
+                         f"Redirections : {info['redirects']}",
+                         f"État : {'✅ accessible' if info['ok'] else '❌ ' + (info['error'] or 'inaccessible')}"]
+                if info["warnings"]:
+                    lines.append("")
+                    lines += ["⚠ " + w for w in info["warnings"]]
+                messagebox.showinfo("🔍 Link Inspector", "\n".join(lines))
+                self.set_status("Analyse terminée." if info["ok"] else "⚠ Le lien pose problème.",
+                                GREEN if info["ok"] else MUTED)
+            self.root.after(0, _show)
+        threading.Thread(target=worker, daemon=True).start()
 
         self._label(inner, "2.  Choisissez le format", 11, True).pack(anchor="w")
         self.format_var = tk.StringVar(value=FMT_AUTO)
@@ -1223,6 +1314,11 @@ class JohnsonDownload:
                             self.set_status(f"Téléchargement... {done/1e6:.1f} Mo")
                 os.replace(part, path)
                 self._last_path = path
+                if HAS_MODULES:  # Timeline (CDC §7.B)
+                    try:
+                        store.add_event(None, "finalisé", filename)
+                    except Exception:
+                        pass
         except InterruptedError:
             return None, "Téléchargement annulé (reprise possible)."
         except Exception as e:

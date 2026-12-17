@@ -43,6 +43,21 @@ CREATE TABLE IF NOT EXISTS prefs (
     key   TEXT PRIMARY KEY,
     value TEXT
 );
+CREATE TABLE IF NOT EXISTS events (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    history_id INTEGER,
+    kind      TEXT,
+    detail    TEXT,
+    at        TEXT DEFAULT (datetime('now', 'localtime'))
+);
+CREATE TABLE IF NOT EXISTS collections (
+    id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT UNIQUE NOT NULL
+);
+CREATE TABLE IF NOT EXISTS collection_items (
+    coll_id INTEGER,
+    history_id INTEGER
+);
 """
 
 
@@ -73,7 +88,7 @@ def add_history(title: str, url: str = "", fmt: str = "",
 
 def get_history(limit: int = 200) -> list[dict]:
     rows = _conn().execute(
-        "SELECT title, url, fmt, sha256, size, path, created_at "
+        "SELECT id, title, url, fmt, sha256, size, path, created_at "
         "FROM history ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
     return [dict(r) for r in rows]
 
@@ -81,6 +96,59 @@ def get_history(limit: int = 200) -> list[dict]:
 def clear_history() -> None:
     with _conn() as c:
         c.execute("DELETE FROM history")
+
+
+# ------------------------------------------------ Download Passport & Timeline
+def add_event(history_id: int, kind: str, detail: str = "") -> None:
+    """Download Timeline (CDC §7.B) : ajout / pause / reprise / sha / finalisé."""
+    with _conn() as c:
+        c.execute("INSERT INTO events (history_id, kind, detail) VALUES (?, ?, ?)",
+                  (history_id, kind, detail))
+
+
+def get_passport(title: str) -> dict | None:
+    """Download Passport (CDC §7.A) : fiche complète d'un téléchargement."""
+    row = _conn().execute(
+        "SELECT * FROM history WHERE title = ? ORDER BY id DESC LIMIT 1",
+        (title,)).fetchone()
+    if not row:
+        return None
+    passport = dict(row)
+    passport["events"] = [dict(e) for e in _conn().execute(
+        "SELECT kind, detail, at FROM events WHERE history_id = ? ORDER BY id",
+        (row["id"],)).fetchall()]
+    return passport
+
+
+# ------------------------------------------------------- Download Collections
+def list_collections() -> list[str]:
+    rows = _conn().execute("SELECT name FROM collections ORDER BY name").fetchall()
+    return [r["name"] for r in rows]
+
+
+def create_collection(name: str) -> None:
+    with _conn() as c:
+        c.execute("INSERT OR IGNORE INTO collections (name) VALUES (?)", (name,))
+
+
+def add_to_collection(coll: str, history_title: str) -> None:
+    with _conn() as c:
+        coll_id = c.execute("SELECT id FROM collections WHERE name = ?",
+                            (coll,)).fetchone()
+        h = c.execute("SELECT id FROM history WHERE title = ? ORDER BY id DESC "
+                      "LIMIT 1", (history_title,)).fetchone()
+        if coll_id and h:
+            c.execute("INSERT OR IGNORE INTO collection_items (coll_id, history_id) "
+                      "VALUES (?, ?)", (coll_id["id"], h["id"]))
+
+
+def collection_items(coll: str) -> list[dict]:
+    rows = _conn().execute(
+        "SELECT h.title, h.fmt, h.size, h.sha256 FROM collection_items ci "
+        "JOIN collections co ON co.id = ci.coll_id "
+        "JOIN history h ON h.id = ci.history_id WHERE co.name = ?", (coll,)
+    ).fetchall()
+    return [dict(r) for r in rows]
 
 
 # ----------------------------------------------------------------- File
