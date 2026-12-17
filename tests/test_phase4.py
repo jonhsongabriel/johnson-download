@@ -5,6 +5,11 @@ import sys
 import tempfile
 
 sys.path.insert(0, r"d:\logiciel de telechangement")
+import tempfile
+
+# Isolation AVANT tout import de storage
+_test_dir = tempfile.mkdtemp()
+os.environ["JD_DB_DIR"] = _test_dir
 
 from core.inspector import human_size, inspect_url
 from storage import db as store
@@ -18,10 +23,10 @@ def check(name, cond):
     passed, failed = passed + (1 if cond else 0), failed + (0 if cond else 1)
 
 
-# Base de test isolée
-store.DB_PATH += ".test"
-import importlib
-importlib.reload(store)
+# Base de test isolée : la variable d'environnement est lue AVANT l'import
+test_dir = tempfile.mkdtemp()
+os.environ["JD_DB_DIR"] = test_dir
+import storage.db as store  # noqa: E402  (import APRÈS le patch)
 
 print("=== core.inspector (Link Inspector) ===")
 info = inspect_url("https://example.com/")   # site de test IANA, stable

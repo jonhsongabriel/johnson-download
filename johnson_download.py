@@ -19,7 +19,9 @@ from urllib.parse import unquote, urlparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     from core.security import SecurityError, sha256_file, validate_url
+    from core.inspector import human_size, inspect_url
     from storage import db as store
+    from automation import rules as auto
     HAS_MODULES = True
 except ImportError:
     HAS_MODULES = False
@@ -38,7 +40,7 @@ except ImportError:
 
 # ---------------------------------------------------------------- Constantes
 APP_NAME = "Johnson Download"
-APP_VERSION = "2.7.0"  # Phase 4 CDC 3.0 : Link Inspector, Passport, Collections
+APP_VERSION = "2.8.0"  # Phase 4 suite : Automation Studio (CDC §6)
 
 PAYPAL_URL = "https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com"
 SPONSOR_URL = "https://github.com/sponsors/jonhsongabriel"
@@ -399,9 +401,12 @@ class JohnsonDownload:
         self.notebook.add(tab_dl, text="⬇️  Télécharger un lien")
         self.notebook.add(tab_search, text="🔍  Rechercher")
         self.notebook.add(tab_hist, text="🕘  Historique")
+        tab_auto = tk.Frame(self.notebook, bg=BG)
+        self.notebook.add(tab_auto, text="⚙️  Automation")
         self._build_download_tab(tab_dl)
         self._build_search_tab(tab_search)
         self._build_history_tab(tab_hist)
+        self._build_automation_tab(tab_auto)
 
         # --- Bouton thème clair/sombre dans l'en-tête
         self._button(header, "☀️ / 🌙", self.toggle_theme, padx=10, pady=8,
@@ -627,6 +632,78 @@ class JohnsonDownload:
             return
         h = self.history[int(sel[0])]
         self._start(h["url"], h["fmt"])
+
+    # ------------------------------------------------------ Automation Studio
+    def _build_automation_tab(self, tab):
+        """Automation Studio (CDC §6) : règles sans programmer."""
+        pad = tk.Frame(tab, bg=BG)
+        pad.pack(fill="both", expand=True, padx=4, pady=14)
+        head = tk.Frame(pad, bg=BG)
+        head.pack(fill="x")
+        self._label(head, "⚙️  Automation Studio", 13, True).pack(side="left")
+        self._label(pad, "Règles « Quand un téléchargement se termine → action ».",
+                    9, color=MUTED).pack(anchor="w", pady=(6, 8))
+
+        cols = ("name", "desc", "state")
+        table = tk.Frame(pad, bg=CARD)
+        table.pack(fill="both", expand=True)
+        self.auto_tree = ttk.Treeview(table, columns=cols, show="headings",
+                                      selectmode="browse", height=8)
+        self.auto_tree.heading("name", text="Règle")
+        self.auto_tree.heading("desc", text="Action")
+        self.auto_tree.heading("state", text="État")
+        self.auto_tree.column("name", width=200, anchor="w")
+        self.auto_tree.column("desc", width=300, anchor="w")
+        self.auto_tree.column("state", width=90, anchor="center")
+        sb = ttk.Scrollbar(table, orient="vertical", command=self.auto_tree.yview)
+        self.auto_tree.configure(yscrollcommand=sb.set)
+        self.auto_tree.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+
+        row = tk.Frame(pad, bg=BG)
+        row.pack(fill="x", pady=(8, 0))
+        self._button(row, "▶️ / ⏸ Basculer", self.toggle_rule,
+                     bg=ACCENT, fg="white").pack(side="right", padx=(6, 0))
+        self._button(row, "↺ Réinitialiser", self.reset_rules).pack(side="right")
+        self._refresh_automation()
+
+    def _refresh_automation(self):
+        if not hasattr(self, "auto_tree"):
+            return
+        self.auto_tree.delete(*self.auto_tree.get_children())
+        DESC = {"move_to_category": "Classe dans Vidéos/Musique/Images…",
+                "compute_sha256": "Calcule l'empreinte SHA-256",
+                "notify": "Notification Windows",
+                "write_log": "Écrit dans le journal"}
+        for i, r in enumerate(auto.load_rules() if HAS_MODULES else []):
+            acts = ", ".join(DESC.get(a["type"], a["type"])
+                             for a in r.get("actions", []))
+            conds = ""
+            for c in r.get("conditions", []):
+                if c.get("type") == "file_type_is":
+                    conds = f" si {c.get('value')}"
+            self.auto_tree.insert("", "end", iid=str(i),
+                                  values=(r["name"], acts + conds,
+                                          "▶️ Active" if r.get("enabled")
+                                          else "⏸ Désactivée"))
+
+    def toggle_rule(self):
+        sel = self.auto_tree.selection()
+        if not sel:
+            messagebox.showinfo(APP_NAME, "Sélectionnez d'abord une règle.")
+            return
+        rules = auto.load_rules()
+        r = rules[int(sel[0])]
+        r["enabled"] = not r.get("enabled", False)
+        auto.save_rules(rules)
+        self._refresh_automation()
+        self.log(f"⚙ Règle « {r['name']} » "
+                 + ("activée" if r["enabled"] else "désactivée"))
+
+    def reset_rules(self):
+        auto.save_rules([dict(r) for r in auto.DEFAULT_RULES])
+        self._refresh_automation()
+        self.log("⚙ Règles réinitialisées aux valeurs par défaut.")
 
     # ---- Onglet 1 : coller un lien
     def _build_download_tab(self, tab):
@@ -1314,9 +1391,12 @@ class JohnsonDownload:
                             self.set_status(f"Téléchargement... {done/1e6:.1f} Mo")
                 os.replace(part, path)
                 self._last_path = path
-                if HAS_MODULES:  # Timeline (CDC §7.B)
+                if HAS_MODULES:  # Automation Studio (CDC §6)
                     try:
-                        store.add_event(None, "finalisé", filename)
+                        auto.run_rules({
+                            "path": path, "title": filename,
+                            "notify": notify_windows, "log": lambda m: self.log(m),
+                        })
                     except Exception:
                         pass
         except InterruptedError:

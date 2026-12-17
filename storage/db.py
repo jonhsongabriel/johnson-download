@@ -18,6 +18,9 @@ import threading
 
 DB_DIR = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")),
                       "JohnsonDownload")
+# Tests : JD_DB_DIR permet d'isoler complètement la base (jamais la vraie)
+if os.environ.get("JD_DB_DIR"):
+    DB_DIR = os.environ["JD_DB_DIR"]
 DB_PATH = os.path.join(DB_DIR, "johnson.db")
 
 _local = threading.local()
@@ -62,10 +65,17 @@ CREATE TABLE IF NOT EXISTS collection_items (
 
 
 def _conn() -> sqlite3.Connection:
-    """Une connexion par thread (Tkinter + workers)."""
+    """Une connexion par thread (Tkinter + workers), rouverte si fermée."""
     conn = getattr(_local, "conn", None)
     if conn is None:
         os.makedirs(DB_DIR, exist_ok=True)
+        conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=10)
+        conn.row_factory = sqlite3.Row
+        conn.executescript(SCHEMA)
+        _local.conn = conn
+    try:
+        conn.execute("SELECT 1")
+    except sqlite3.ProgrammingError:
         conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=10)
         conn.row_factory = sqlite3.Row
         conn.executescript(SCHEMA)
