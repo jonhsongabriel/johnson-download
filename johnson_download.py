@@ -68,19 +68,14 @@ ICON_ICO = os.path.join(BASE_DIR, "assets", "johnson.ico")
 DEFAULT_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "Johnson Download")
 
 SEARCH_COUNT = 20  # résultats par page
-# Sources de recherche : yt-dlp supporte 1000+ sites, on propose les principaux
+# Sources de recherche — seules celles SUPPORTÉES par yt-dlp (testées réellement)
+# (dmsearch/vmsearch/tiktoksearch n'existent pas : "Unsupported url scheme")
 SEARCH_SOURCES = {
     "Tout (toutes plateformes)": "all",
     "YouTube": "ytsearch",
     "SoundCloud (musique)": "scsearch",
-    "Dailymotion": "dmsearch",
-    "Vimeo": "vmsearch",
-    "TikTok": "tiktoksearch",
-    "Twitch": "twitchsearch",
-    "Bandcamp (musique)": "bcsearch",
-    "Rumble": "rumblesearch",
-    "Bilibili": "bilisearch",
 }
+SEARCH_ALL_SOURCES = ["ytsearch20", "scsearch20"]  # 40 résultats pour « Tout »
 
 FMT_AUTO = "Détection automatique"
 FMT_BEST = "Vidéo (meilleure qualité)"
@@ -1062,19 +1057,17 @@ class JohnsonDownload:
             entries = []
             with yt_dlp.YoutubeDL(opts) as ydl:
                 if prefix == "all":
-                    # Recherche TOUTES plateformes : fusion de 5 sources en parallèle
+                    # Toutes plateformes : fusion en parallèle des sources supportées
                     import concurrent.futures
-                    sources = [f"ytsearch{want}", f"scsearch{want}",
-                               f"dmsearch{want}", f"tiktoksearch{want}",
-                               f"vmsearch{want}"]
                     def fetch(key):
                         try:
                             sub = ydl.extract_info(f"{key}:{query}", download=False)
                             return (sub or {}).get("entries") or []
                         except Exception:
                             return []
-                    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
-                        for lst in ex.map(fetch, sources):
+                    with concurrent.futures.ThreadPoolExecutor(
+                            max_workers=len(SEARCH_ALL_SOURCES)) as ex:
+                        for lst in ex.map(fetch, SEARCH_ALL_SOURCES):
                             entries.extend(lst)
                 else:
                     info = ydl.extract_info(f"{prefix}{want}:{query}", download=False)
@@ -1102,15 +1095,22 @@ class JohnsonDownload:
                         "bilibili": "Vidéo"}.get(str(ie).split(":")[-1].lower(),
                                                  "Vidéo" if dur else "Média")
                 meta2 = " / ".join(x for x in (format_duration(dur), size_mb) if x)
+                # extract_flat ne fournit PAS de thumbnail -> construire pour YouTube
+                eid = e.get("id") or ""
+                thumb = e.get("thumbnail") or ""
+                if not thumb and eid and "youtube" in str(ie).lower():
+                    thumb = f"https://i.ytimg.com/vi/{eid}/mqdefault.jpg"
+                elif not thumb and "soundcloud" in str(ie).lower():
+                    # SoundCloud flat : pas de vignette -> artwork_url si présent,
+                    # sinon la carte reste avec le placeholder ⏳ (graceful)
+                    thumb = e.get("artwork_url") or ""
                 results.append({
                     "title": (e.get("title") or "").strip() or "(sans titre)",
                     "channel": e.get("channel") or e.get("uploader") or "",
                     "duration": meta2,
                     "kind": kind,
                     "url": url,
-                    "thumb": (e.get("thumbnail") or
-                              (f"https://i.ytimg.com/vi/{e['id']}/mqdefault.jpg"
-                               if e.get("id") and "youtube" in str(ie).lower() else "")),
+                    "thumb": thumb,
                 })
             self.root.after(0, lambda: self._show_results(query, results, page))
         except Exception as e:
