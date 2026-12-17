@@ -636,6 +636,7 @@ class JohnsonDownload:
                      state="readonly", width=22, font=("Segoe UI", 10)).pack(side="left", padx=(4, 0))
         self._label(bottom, "→ Chaque carte a son bouton « Télécharger »", 9,
                     color=MUTED).pack(side="right")
+        self.sel_row = bottom  # référence pour placer la pagination juste au-dessus
 
         # ---- Zone cartes + pagination
         self.cards_canvas = tk.Canvas(pad, bg=BG, highlightthickness=0, bd=0)
@@ -656,9 +657,9 @@ class JohnsonDownload:
         self.cards_canvas.pack(side="left", fill="both", expand=True)
         self.cards_scroll.pack(side="right", fill="y")
 
-        # ---- Pagination
+        # ---- Pagination (AFFICHÉE EN BAS des résultats)
         self.pages_frame = tk.Frame(pad, bg=BG)
-        self.pages_frame.pack(fill="x", pady=(8, 0))
+        self.pages_frame.pack(side="bottom", fill="x", pady=(10, 0), before=self.sel_row)
         self.all_results = []
         self.current_page = 0
         self.card_images = {}  # ref pour éviter le GC
@@ -667,10 +668,8 @@ class JohnsonDownload:
         self.cards_canvas.yview_scroll(int(-event.delta / 120), "units")
 
     def show_page(self, page):
-        """Affiche une page de résultats sous forme de grandes cartes."""
-        per_page = SEARCH_COUNT
-        start = page * per_page
-        results = self.all_results[start:start + per_page]
+        """Affiche les résultats de la page courante (déjà récupérés du réseau)."""
+        results = self.all_results  # la tranche réseau a déjà été faite dans _search
         self.current_page = page
         for w in self.cards_inner.winfo_children():
             w.destroy()
