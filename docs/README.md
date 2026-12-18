@@ -1,4 +1,4 @@
-# Johnson Download — site officiel
+﻿# Johnson Download — site officiel
 
 Site statique bilingue (français / anglais), conçu pour être publié avec GitHub Pages.
 

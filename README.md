@@ -1,4 +1,4 @@
-<div align="center">
+﻿<div align="center">
 
 <img src="assets/gj-menu-icon.png" width="120" alt="Logo Johnson Download"/>
 
@@ -236,6 +236,6 @@ Johnson Download utilise des programmes tiers distincts : [yt-dlp](https://githu
 
 <div align="center">
 
-**Fait avec ❤️ par [Jonhson](https://github.com/jonhsongabriel)**
+**Fait avec ❤️ par [Johnson](https://github.com/jonhsongabriel)**
 
 </div>

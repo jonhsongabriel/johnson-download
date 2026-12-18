@@ -1,4 +1,4 @@
-## Johnson Download — correctifs et installateur unique
+﻿## Johnson Download — correctifs et installateur unique
 
 ### 📥 Installation (le plus simple)
 1. Téléchargez **`Johnson-Download-Setup.exe`** (ci-dessous, section *Assets*)

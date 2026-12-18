@@ -1,4 +1,4 @@
-# Johnson Download — Guide de contribution
+﻿# Johnson Download — Guide de contribution
 
 Merci de vouloir contribuer ! 🎉 Voici comment faire, simplement.
 

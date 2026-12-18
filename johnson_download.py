@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """
 Johnson Download — Téléchargeur universel
 Deux onglets simples :

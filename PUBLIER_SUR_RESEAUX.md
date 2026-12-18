@@ -1,4 +1,4 @@
-# 📣 Textes prêts à publier — Johnson Download
+﻿# 📣 Textes prêts à publier — Johnson Download
 
 Copiez-collez ces textes sur vos réseaux. Remplacez ce qui est entre [crochets].
 
