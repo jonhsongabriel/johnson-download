@@ -22,6 +22,7 @@ try:
     from core.inspector import human_size, inspect_url
     from storage import db as store
     from automation import rules as auto
+    from core.updater import compare_versions, get_latest_version, release_url
     HAS_MODULES = True
 except ImportError:
     HAS_MODULES = False
@@ -357,6 +358,39 @@ class JohnsonDownload:
                     9, color=MUTED).pack(anchor="w")
         self._button(header, "💖 Soutenir le projet", self.show_support, bg=PINK,
                      fg="white", hover="#c93a74", padx=14, pady=8).pack(side="right")
+        self.update_btn = self._button(header, "🔄 Mise à jour", self.check_update,
+                                       padx=12, pady=8, font=("Segoe UI", 10, "bold"))
+        self.update_btn.pack(side="right", padx=(0, 8))
+
+    # ------------------------------------------------------- Mise à jour (CDC 13)
+    def check_update(self):
+        """Compare la version locale à la dernière release GitHub."""
+        if not HAS_MODULES:
+            webbrowser.open(release_url())
+            return
+        self.update_btn.config(state="disabled", text="🔄 Vérification…")
+        self.set_status("Recherche de mise à jour...", MUTED)
+
+        def worker():
+            latest = get_latest_version()
+            def _show():
+                self.update_btn.config(state="normal", text="🔄 Mise à jour")
+                if latest is None:
+                    self.set_status("Impossible de vérifier (hors ligne ?).", MUTED)
+                    return
+                cmp = compare_versions(latest, APP_VERSION)
+                if cmp > 0:
+                    if messagebox.askyesno(
+                            APP_NAME,
+                            f"Une nouvelle version est disponible : {latest}\n"
+                            f"(vous avez {APP_VERSION})\n\n"
+                            f"Ouvrir la page de téléchargement ?"):
+                        webbrowser.open(release_url())
+                    self.set_status(f"⬆ Version {latest} disponible !", GREEN)
+                else:
+                    self.set_status(f"✅ Vous êtes à jour (v{APP_VERSION}).", GREEN)
+            self.root.after(0, _show)
+        threading.Thread(target=worker, daemon=True).start()
 
         # --- Pied de page (créé avant les onglets pour garder sa place)
         footer = tk.Frame(outer, bg=BG)
