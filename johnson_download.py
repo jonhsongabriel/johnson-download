@@ -50,8 +50,7 @@ APP_VERSION = "2.9.0"  # licence Pro (paiement unique), playlists Pro, file limi
 
 PAYPAL_URL = "https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com"
 SPONSOR_URL = "https://github.com/sponsors/jonhsongabriel"
-MVOLA_NUMBER = "034 37 371 79"
-MVOLA_NAME = "RATSIMBAHERISON Jonhson"
+SUPPORT_NUMBER = "0343737179"
 
 BG = "#0f1220"
 CARD = "#1b1f33"
@@ -1298,17 +1297,15 @@ class JohnsonDownload:
 
         card = tk.Frame(box, bg=CARD)
         card.pack(fill="x", pady=4)
-        tk.Label(card, text="🟡  MVola (Madagascar)", bg=CARD, fg=TEXT,
+        tk.Label(card, text="📱  Numéro de soutien", bg=CARD, fg=TEXT,
                  font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=14, pady=(10, 0))
-        tk.Label(card, text=MVOLA_NUMBER, bg=CARD, fg=ACCENT,
+        tk.Label(card, text=SUPPORT_NUMBER, bg=CARD, fg=ACCENT,
                  font=("Segoe UI", 18, "bold")).pack(anchor="w", padx=14)
-        tk.Label(card, text=MVOLA_NAME, bg=CARD, fg=MUTED,
-                 font=("Segoe UI", 9)).pack(anchor="w", padx=14)
         copied = tk.Label(card, text="", bg=CARD, fg=GREEN, font=("Segoe UI", 9))
 
         def copy_number():
             self.root.clipboard_clear()
-            self.root.clipboard_append(MVOLA_NUMBER.replace(" ", ""))
+            self.root.clipboard_append(SUPPORT_NUMBER.replace(" ", ""))
             copied.config(text="Numéro copié ✔")
         self._button(card, "Copier le numéro", copy_number, padx=10, pady=4,
                      font=("Segoe UI", 9)).pack(anchor="w", padx=14, pady=(8, 2))
