@@ -41,7 +41,7 @@ except ImportError:
 
 # ---------------------------------------------------------------- Constantes
 APP_NAME = "Johnson Download"
-APP_VERSION = "2.8.2"  # correctif onglet Télécharger + installateur unique
+APP_VERSION = "2.8.3"  # correctif : interface complete restaurée (onglets, journal, barre de progression)
 
 PAYPAL_URL = "https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com"
 SPONSOR_URL = "https://github.com/sponsors/jonhsongabriel"
@@ -361,6 +361,7 @@ class JohnsonDownload:
         self.update_btn = self._button(header, "🔄 Mise à jour", self.check_update,
                                        padx=12, pady=8, font=("Segoe UI", 10, "bold"))
         self.update_btn.pack(side="right", padx=(0, 8))
+        self._build_rest(outer)
 
     # ------------------------------------------------------- Mise à jour (CDC 13)
     def check_update(self):
@@ -392,6 +393,7 @@ class JohnsonDownload:
             self.root.after(0, _show)
         threading.Thread(target=worker, daemon=True).start()
 
+    def _build_rest(self, outer):
         # --- Pied de page (créé avant les onglets pour garder sa place)
         footer = tk.Frame(outer, bg=BG)
         footer.pack(side="bottom", fill="x", pady=(10, 0))
@@ -443,7 +445,7 @@ class JohnsonDownload:
         self._build_automation_tab(tab_auto)
 
         # --- Bouton thème clair/sombre dans l'en-tête
-        self._button(header, "☀️ / 🌙", self.toggle_theme, padx=10, pady=8,
+        self._button(outer, "☀️ / 🌙", self.toggle_theme, padx=10, pady=8,
                      font=("Segoe UI", 11, "bold")).pack(side="right", padx=(0, 8))
 
     # ------------------------------------------------------------- Thème
