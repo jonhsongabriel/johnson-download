@@ -1,12 +1,12 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="fr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#071b3a">
-  <meta name="description" content="Johnson Download : téléchargez vidéos, MP3, images et documents depuis YouTube, TikTok, Facebook et plus de 1000 sites. Gratuit, sans publicité, avec navigateur intégré.">
+  <meta name="description" content="Johnson Download : téléchargez vidéos, MP3, images et documents. Recherche YouTube et SoundCloud, file d'attente, historique, automation. Gratuit, avec une version Pro en paiement unique.">
   <meta property="og:title" content="Johnson Download — Téléchargez tout, simplement">
-  <meta property="og:description" content="Vidéos, MP3, images, documents — depuis YouTube, TikTok, Facebook et 1000+ sites. Gratuit et open source.">
+  <meta property="og:description" content="Vidéos, MP3, images, documents. Version gratuite et version Pro (paiement unique) pour Windows.">
   <meta property="og:url" content="https://jonhsongabriel.github.io/johnson-download/">
   <title>Johnson Download — Téléchargez tout, simplement</title>
   <link rel="icon" href="assets/images/favicon.ico" type="image/x-icon">
@@ -29,10 +29,10 @@
       </button>
       <nav id="primary-nav" class="nav-links" aria-label="Navigation principale">
         <a href="#features" data-i18n="navFeatures">Fonctionnalités</a>
+        <a href="#pricing" data-i18n="navPricing">Tarifs</a>
         <a href="#about" data-i18n="navAbout">À propos</a>
-        <a href="#support" data-i18n="navSupport">Soutenir</a>
         <a href="#faq" data-i18n="navFaq">FAQ</a>
-        <a href="https://github.com/jonhsongabriel/johnson-download/releases" target="_blank" rel="noopener noreferrer">Télécharger</a>
+        <a href="https://github.com/jonhsongabriel/johnson-download/releases" target="_blank" rel="noopener noreferrer" data-i18n="navDownload">Télécharger</a>
       </nav>
       <div class="nav-actions">
         <button class="language-toggle" type="button" aria-label="Switch language">EN</button>
@@ -46,14 +46,14 @@
       <div class="hero-glow"></div>
       <div class="container hero-grid">
         <div class="hero-copy">
-          <div class="eyebrow"><span class="status-dot"></span><span data-i18n="eyebrow">Gratuit • Open source • Sans publicité</span></div>
+          <div class="eyebrow"><span class="status-dot"></span><span data-i18n="eyebrow">Nouveau · v2.9.0 · Gratuit & Pro</span></div>
           <h1 data-i18n="heroTitle">Vos téléchargements,<br><span>en toute simplicité.</span></h1>
-          <p class="hero-lead" data-i18n="heroText">Téléchargez vidéos, MP3, images et documents depuis YouTube, TikTok, Facebook et plus de 1000 sites. Navigateur intégré, recherche multi-plateformes, installateur simple.</p>
+          <p class="hero-lead" data-i18n="heroText">Collez un lien ou recherchez sur YouTube et SoundCloud, puis téléchargez vidéos, MP3, images et documents. File d'attente, historique et règles automatiques inclus.</p>
           <div class="hero-actions">
             <a class="button button-primary" href="https://github.com/jonhsongabriel/johnson-download/releases/latest" target="_blank" rel="noopener noreferrer">
               <span data-i18n="download">Télécharger gratuitement</span><span aria-hidden="true">↗</span>
             </a>
-            <a class="button button-ghost" href="https://github.com/jonhsongabriel/johnson-download" target="_blank" rel="noopener noreferrer" data-i18n="viewSource">Voir le code source</a>
+            <a class="button button-ghost" href="#pricing" data-i18n="navPricing">Tarifs</a>
           </div>
           <div class="hero-meta">
             <span><i class="check-icon">✓</i><span data-i18n="freeLabel">Gratuit</span></span>
@@ -61,25 +61,12 @@
             <span><i class="check-icon">✓</i><span data-i18n="openLabel">Code source public</span></span>
           </div>
         </div>
-        <div class="hero-visual" aria-label="Capture d'écran réelle de l'application">
+        <div class="hero-visual" aria-label="Capture d'écran de l'application">
           <a href="assets/images/app-screenshot.png" target="_blank" rel="noopener" title="Voir en grand">
             <img src="assets/images/app-screenshot.png" alt="Capture d'écran de Johnson Download — recherche avec grandes cartes et images"
                  style="max-width:100%; border-radius:16px; border:1px solid rgba(255,255,255,.12); box-shadow:0 30px 80px rgba(0,0,0,.55)">
           </a>
-          <div class="floating-card"><span class="floating-icon">↓</span><span><strong data-i18n="mockFree">100 % gratuit</strong><small data-i18n="mockIndependent">Projet indépendant</small></span></div>
-        </div>
-            <div class="mock-content">
-              <div class="mock-sidebar"><div class="mock-logo">JD</div><span class="side-active">⌂</span><span>⇩</span><span>◷</span><span>⚙</span></div>
-              <div class="mock-main">
-                <div class="mock-heading"><div><small data-i18n="mockWelcome">Bienvenue</small><strong data-i18n="mockTitle">Télécharger un média</strong></div><span class="mock-avatar">JD</span></div>
-                <div class="mock-input"><span>https://</span><span class="mock-input-hint" data-i18n="mockPaste">Collez votre lien ici…</span><b>＋</b></div>
-                <div class="mock-label" data-i18n="mockRecent">Activité récente</div>
-                <div class="mock-download"><span class="file-icon">♫</span><div><strong>Audio / média</strong><small data-i18n="mockCompleted">Téléchargement terminé</small><div class="progress"><i></i></div></div><span class="done">✓</span></div>
-                <div class="mock-download"><span class="file-icon blue">▶</span><div><strong>Vidéo / média</strong><small data-i18n="mockReady">Prêt à gérer</small><div class="progress muted"><i></i></div></div><span class="more">•••</span></div>
-              </div>
-            </div>
-          </div>
-          <div class="floating-card"><span class="floating-icon">↓</span><span><strong data-i18n="mockFree">100 % gratuit</strong><small data-i18n="mockIndependent">Projet indépendant</small></span></div>
+          <div class="floating-card"><span class="floating-icon">↓</span><span><strong data-i18n="mockFree">Version gratuite</strong><small data-i18n="mockIndependent">+ Pro disponible</small></span></div>
         </div>
       </div>
     </section>
@@ -99,38 +86,78 @@
           <h2 data-i18n="featuresTitle">L'essentiel, dans une seule application.</h2>
           <p data-i18n="featuresText">Une interface de bureau pour lancer et suivre vos téléchargements pris en charge.</p>
         </div>
-        <div class="feature-grid">
-          <article class="feature-card"><div class="feature-icon">↧</div><h3 data-i18n="feature1Title">Vidéos & MP3</h3><p data-i18n="feature1Text">YouTube, TikTok, Facebook, Instagram, Twitch… en MP4, ou conversion automatique en MP3 (FFmpeg inclus).</p></article>
-          <article class="feature-card"><div class="feature-icon">🌐</div><h3 data-i18n="feature2Title">Navigateur intégré</h3><p data-i18n="feature2Text">Cherchez sur Google, Facebook ou TikTok directement dans l'application, puis téléchargez sans copier-coller.</p></article>
-          <article class="feature-card"><div class="feature-icon">🔍</div><h3 data-i18n="feature3Title">Recherche multi-plateformes</h3><p data-i18n="feature3Text">Résultats en grandes cartes avec images, pagination façon Google, sur 9 plateformes à la fois.</p></article>
-          <article class="feature-card"><div class="feature-icon">⚙</div><h3 data-i18n="feature4Title">File d'attente & historique</h3><p data-i18n="feature4Text">Ajoutez plusieurs téléchargements à la file, consultez l'historique, et basculez en thème clair ou sombre.</p></article>
+        <div class="feature-grid six">
+          <article class="feature-card"><div class="feature-icon">↧</div><h3 data-i18n="feature1Title">Collez un lien, c'est téléchargé</h3><p data-i18n="feature1Text">Vidéos en MP4, audio en MP3 (FFmpeg inclus), images, documents et archives en lien direct.</p></article>
+          <article class="feature-card"><div class="feature-icon">🔍</div><h3 data-i18n="feature2Title">Recherche intégrée</h3><p data-i18n="feature2Text">Cherchez sur YouTube et SoundCloud : résultats en grandes cartes avec miniatures et pagination.</p></article>
+          <article class="feature-card"><div class="feature-icon">⏯</div><h3 data-i18n="feature3Title">Reprise et file d'attente</h3><p data-i18n="feature3Text">Un téléchargement interrompu reprend où il s'était arrêté. Ajoutez plusieurs liens à la file.</p></article>
+          <article class="feature-card"><div class="feature-icon">🕘</div><h3 data-i18n="feature4Title">Historique et export</h3><p data-i18n="feature4Text">Retrouvez tous vos téléchargements, filtrez-les et exportez-les en CSV.</p></article>
+          <article class="feature-card"><div class="feature-icon">⚙</div><h3 data-i18n="feature5Title">Automation Studio</h3><p data-i18n="feature5Text">Des règles « Quand… alors… » sans programmer : classement par dossier, empreinte SHA-256, notification.</p></article>
+          <article class="feature-card"><div class="feature-icon">🛡</div><h3 data-i18n="feature6Title">Sécurité</h3><p data-i18n="feature6Text">Inspection du lien avant téléchargement, réseaux privés refusés, vérification de l'espace disque.</p></article>
         </div>
-        <p class="small-note" data-i18n="compatibilityNote">Compatible avec plus de 1000 sites via yt-dlp. Respectez les droits d'auteur et les conditions des plateformes.</p>
+        <p class="small-note" data-i18n="compatibilityNote">La disponibilité des formats et des plateformes dépend des services sources et de la version de l'application. Respectez les droits d'auteur.</p>
+      </div>
+    </section>
+
+    <section class="section pricing-section" id="pricing">
+      <div class="container">
+        <div class="section-heading">
+          <span class="eyebrow" data-i18n="pricingEyebrow">Tarifs</span>
+          <h2 data-i18n="pricingTitle">Gratuit pour commencer, Pro pour aller plus loin.</h2>
+          <p data-i18n="pricingText">Pas d'abonnement : la version Pro s'achète une seule fois.</p>
+        </div>
+        <div class="pricing-grid">
+          <article class="price-card">
+            <h3 data-i18n="freePlan">Gratuit</h3>
+            <div class="price-tag"><span data-i18n="freePrice">0</span></div>
+            <ul>
+              <li data-i18n="freeF1">Téléchargement de liens et recherche</li>
+              <li data-i18n="freeF2">File d'attente de 3 éléments</li>
+              <li data-i18n="freeF3">1er élément d'une playlist</li>
+              <li data-i18n="freeF4">Historique, thème clair/sombre, automation</li>
+            </ul>
+            <a class="button button-primary" href="https://github.com/jonhsongabriel/johnson-download/releases/latest" target="_blank" rel="noopener noreferrer" data-i18n="freeCta">Télécharger gratuitement</a>
+          </article>
+          <article class="price-card pro">
+            <span class="price-badge" data-i18n="proBadge">Recommandé</span>
+            <h3 data-i18n="proPlan">Pro</h3>
+            <div class="price-tag"><span id="pro-price" hidden></span> <small data-i18n="proOnce">Paiement unique</small></div>
+            <ul>
+              <li data-i18n="proF1">Tout ce qui est gratuit</li>
+              <li data-i18n="proF2">File d'attente illimitée</li>
+              <li data-i18n="proF3">Playlists et albums complets, rangés dans leur dossier</li>
+              <li data-i18n="proF4">Clé de licence personnelle, activation hors ligne</li>
+              <li data-i18n="proF5">Vous soutenez le développement</li>
+            </ul>
+            <a class="button button-white" id="buy-pro" href="#pricing" data-i18n="proCta">Obtenir Pro</a>
+          </article>
+        </div>
+        <p class="small-note" data-i18n="proNote">Après l'achat, vous recevez une clé à coller dans l'application (bouton « Activer Pro »).</p>
       </div>
     </section>
 
     <section class="section about-section" id="about">
       <div class="container about-grid">
-        <div class="about-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><img src="assets/images/logo.png" alt="Logo Johnson Download" style="width:110px;height:110px;border-radius:24px;box-shadow:0 20px 50px rgba(0,0,0,.5)"><span class="orbit-label label-one">PYTHON</span><span class="orbit-label label-two">WINDOWS</span><span class="orbit-label label-three">FREE</span></div>
-        <div class="about-copy"><span class="eyebrow" data-i18n="aboutEyebrow">À propos du développeur</span><h2 data-i18n="aboutTitle">RATSIMBAHERISON Jonhson</h2><p data-i18n="aboutText">Développeur malgache passionné d'informatique et de technologies. Créateur de Johnson Download : une application 100 % gratuite, pensée pour rendre le téléchargement accessible à tous.</p><p data-i18n="aboutText2">Suivez le projet et mes autres réalisations :</p><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px"><a class="text-link" href="https://portfolio-virid-three-0ueg7t4gsh.vercel.app/" target="_blank" rel="noopener noreferrer">🌐 Mon portfolio ↗</a><a class="text-link" href="https://github.com/jonhsongabriel" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a class="text-link" href="https://github.com/jonhsongabriel/johnson-download" target="_blank" rel="noopener noreferrer">⭐ Le projet ↗</a></div></div>
+        <div class="about-art"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><img src="assets/images/logo.png" alt="Logo Johnson Download" style="width:110px;height:110px;border-radius:24px;box-shadow:0 20px 50px rgba(0,0,0,.5)"><span class="orbit-label label-one">PYTHON</span><span class="orbit-label label-two">WINDOWS</span><span class="orbit-label label-three">FREE + PRO</span></div>
+        <div class="about-copy"><span class="eyebrow" data-i18n="aboutEyebrow">À propos du projet</span><h2 data-i18n="aboutTitle">Un projet indépendant, ouvert à tous.</h2><p data-i18n="aboutText">Johnson Download est développé indépendamment. L'application est proposée gratuitement et son code source est publié sur GitHub sous réserve des conditions de sa licence.</p><p data-i18n="aboutText2">Les retours, suggestions et contributions aident à améliorer les prochaines versions.</p><div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px"><a class="text-link" href="https://portfolio-virid-three-0ueg7t4gsh.vercel.app/" target="_blank" rel="noopener noreferrer">🌐 Mon portfolio ↗</a><a class="text-link" href="https://github.com/jonhsongabriel" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a class="text-link" href="https://github.com/jonhsongabriel/johnson-download" target="_blank" rel="noopener noreferrer">⭐ Le projet ↗</a></div></div>
       </div>
     </section>
 
     <section class="section support-section" id="support">
       <div class="container support-panel">
         <div><span class="eyebrow eyebrow-light" data-i18n="supportEyebrow">Soutenir le développement</span><h2 data-i18n="supportTitle">Vous aimez Johnson Download ?</h2><p data-i18n="supportText">Votre soutien aide à consacrer du temps à la maintenance, aux corrections et aux nouvelles fonctionnalités. Les dons sont facultatifs : l'application reste gratuite.</p></div>
-        <div class="support-actions"><a class="button button-white" href="https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com" target="_blank" rel="noopener noreferrer" data-i18n="supportPaypal">💵 Donner via PayPal</a><a class="button button-light-outline" href="https://github.com/jonhsongabriel/johnson-download/issues" target="_blank" rel="noopener noreferrer" data-i18n="reportIssue">Signaler un problème</a><small>📱 MVola : <b>034 37 371 79</b> (RATSIMBAHERISON Jonhson).</small></div>
+        <div class="support-actions"><a class="button button-white" href="https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com" target="_blank" rel="noopener noreferrer">💵 Donner via PayPal</a><a class="button button-light-outline" href="https://github.com/jonhsongabriel/johnson-download/issues" target="_blank" rel="noopener noreferrer" data-i18n="reportIssue">Signaler un problème</a><small>📱 Numéro : <b>0343737179</b></small></div>
       </div>
     </section>
 
     <section class="section" id="faq">
       <div class="container faq-container">
         <div class="section-heading"><span class="eyebrow" data-i18n="faqEyebrow">Questions fréquentes</span><h2 data-i18n="faqTitle">Vous voulez en savoir plus ?</h2></div>
-        <details><summary data-i18n="faq1Q">Johnson Download est-il vraiment gratuit ?</summary><p data-i18n="faq1A">Oui, 100 % gratuit, sans publicité et sans compte. Les dons (MVola, PayPal) sont facultatifs et aident au développement.</p></details>
-        <details><summary data-i18n="faq2Q">Quels sites sont pris en charge ?</summary><p data-i18n="faq2A">YouTube, TikTok, Facebook, Instagram, X/Twitter, Twitch, SoundCloud, Dailymotion, Vimeo et plus de 1000 autres sites via le moteur yt-dlp. Les liens directs (images, PDF, ZIP, APK…) fonctionnent aussi.</p></details>
+        <details><summary data-i18n="faq1Q">Johnson Download est-il gratuit ?</summary><p data-i18n="faq1A">Oui, la version gratuite est complète pour un usage simple, sans publicité et sans compte. La version Pro ajoute la file illimitée et les playlists complètes.</p></details>
+        <details><summary data-i18n="faq2Q">Comment fonctionne la version Pro ?</summary><p data-i18n="faq2A">C'est un paiement unique, sans abonnement. Vous recevez une clé de licence, vous la collez dans l'application (bouton « Activer Pro ») et elle est vérifiée sans connexion internet.</p></details>
         <details><summary data-i18n="faq3Q">Pourquoi Windows affiche-t-il un avertissement ?</summary><p data-i18n="faq3A">Windows signale les applications non signées numériquement. Cliquez sur « Informations complémentaires » puis « Exécuter quand même ». Téléchargez uniquement depuis le dépôt officiel.</p></details>
         <details><summary data-i18n="faq4Q">Puis-je télécharger n'importe quel contenu ?</summary><p data-i18n="faq4A">Non. Vous devez respecter les droits d'auteur, les conditions des plateformes et les lois applicables. N'utilisez l'application qu'avec les contenus que vous êtes autorisé à télécharger.</p></details>
-        <details><summary data-i18n="faq5Q">Comment installer l'application ?</summary><p data-i18n="faq5A">Téléchargez le ZIP depuis la page Releases, extrayez-le, puis lancez « Setup Johnson Download.exe ». Un assistant vous propose les raccourcis Bureau, menu Démarrer, etc. Aucune fenêtre système ne s'ouvre.</p></details>
+        <details><summary data-i18n="faq5Q">Comment installer l'application ?</summary><p data-i18n="faq5A">Ouvrez la page Releases, téléchargez « Johnson-Download-Setup.exe » et lancez-le. Un assistant vous propose les raccourcis Bureau et menu Démarrer. Python et FFmpeg sont inclus.</p></details>
+        <details><summary data-i18n="faq6Q">Comment demander de l'aide ?</summary><p data-i18n="faq6A">Ouvrez une discussion ou signalez un problème dans le dépôt GitHub.</p></details>
       </div>
     </section>
 
@@ -138,7 +165,7 @@
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-top"><a class="brand brand-footer" href="#home"><img src="assets/images/logo.png" alt="Logo" width="30" height="30" style="border-radius:7px"><span>Johnson <strong>Download</strong></span></a><p data-i18n="footerTagline">Un projet indépendant. Gratuit pour tous.</p><div class="footer-links"><a href="https://github.com/jonhsongabriel/johnson-download" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://github.com/jonhsongabriel/johnson-download/issues" target="_blank" rel="noopener noreferrer" data-i18n="footerIssues">Assistance</a><a href="#support" data-i18n="navSupport">Soutenir</a></div></div>
+    <div class="container footer-top"><a class="brand brand-footer" href="#home"><img src="assets/images/logo.png" alt="Logo" width="30" height="30" style="border-radius:7px"><span>Johnson <strong>Download</strong></span></a><p data-i18n="footerTagline">Un projet indépendant. Gratuit pour commencer.</p><div class="footer-links"><a href="https://github.com/jonhsongabriel/johnson-download" target="_blank" rel="noopener noreferrer">GitHub</a><a href="https://github.com/jonhsongabriel/johnson-download/issues" target="_blank" rel="noopener noreferrer" data-i18n="footerIssues">Assistance</a><a href="#support" data-i18n="navSupport">Soutenir</a></div></div>
     <div class="container footer-bottom"><span>© <span id="year"></span> Johnson Download — RATSIMBAHERISON Jonhson</span><span data-i18n="footerDisclaimer">Respectez les droits d'auteur et les conditions des plateformes sources.</span></div>
   </footer>
 </body>
