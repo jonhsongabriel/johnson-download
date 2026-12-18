@@ -41,7 +41,7 @@ except ImportError:
 
 # ---------------------------------------------------------------- Constantes
 APP_NAME = "Johnson Download"
-APP_VERSION = "2.8.3"  # correctif : interface complete restaurée (onglets, journal, barre de progression)
+APP_VERSION = "2.8.4"  # interface responsive (grille 1-3 colonnes), miniatures, pagination corrigée
 
 PAYPAL_URL = "https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com"
 SPONSOR_URL = "https://github.com/sponsors/jonhsongabriel"
@@ -234,8 +234,8 @@ class JohnsonDownload:
     def __init__(self, root):
         self.root = root
         self.root.title(f"{APP_NAME} {APP_VERSION}")
-        self.root.geometry("780x700")
-        self.root.minsize(700, 620)
+        self.root.geometry("980x760")
+        self.root.minsize(560, 560)
         self.root.configure(bg=BG)
 
         self.logo_img = None
@@ -267,6 +267,9 @@ class JohnsonDownload:
         self._load_theme()
         self.search_results = []
         self.action_buttons = []
+        self._pil_cache = {}      # url -> image PIL (évite de retélécharger)
+        self._cols = 0            # nb de colonnes actuel de la grille
+        self._relayout_job = None
 
         self._build_styles()
         self._build_ui()
@@ -408,10 +411,12 @@ class JohnsonDownload:
                      font=("Segoe UI", 9)).pack(side="right")
         self._refresh_dir_label()
 
-        self.progress = ttk.Progressbar(footer, mode="determinate", maximum=100)
-        self.progress.pack(side="left", fill="x", expand=True, pady=(8, 4))
-        self.progress_label = self._label(footer, "", 10, True, ACCENT)
-        self.progress_label.pack(side="right", padx=(10, 0), pady=(8, 4))
+        prog_row = tk.Frame(footer, bg=BG)
+        prog_row.pack(fill="x", pady=(8, 4))
+        self.progress = ttk.Progressbar(prog_row, mode="determinate", maximum=100)
+        self.progress.pack(side="left", fill="x", expand=True)
+        self.progress_label = self._label(prog_row, "", 10, True, ACCENT)
+        self.progress_label.pack(side="right", padx=(10, 0))
 
         status_row = tk.Frame(footer, bg=BG)
         status_row.pack(fill="x")
@@ -422,8 +427,10 @@ class JohnsonDownload:
         self.status_label = self._label(status_row, "Prêt.", 10, color=MUTED,
                                         anchor="w", justify="left", wraplength=560)
         self.status_label.pack(side="left", fill="x", expand=True)
+        status_row.bind("<Configure>", lambda e: self.status_label.config(
+            wraplength=max(200, e.width - 130)))
 
-        self.log_text = tk.Text(footer, height=4, bg=CARD, fg=LOG_FG, relief="flat",
+        self.log_text = tk.Text(footer, height=3, bg=CARD, fg=LOG_FG, relief="flat",
                                 font=("Consolas", 9), state="disabled", bd=0,
                                 highlightthickness=0, padx=8, pady=6)
         self.log_text.pack(fill="x", pady=(6, 0))
@@ -864,9 +871,7 @@ class JohnsonDownload:
         self.cards_inner.bind("<Enter>", lambda e: self.cards_canvas.bind_all(
             "<MouseWheel>", self._on_cards_wheel))
         self.cards_inner.bind("<Leave>", lambda e: self.cards_canvas.unbind_all("<MouseWheel>"))
-        self.cards_canvas.bind("<Configure>",
-                               lambda e: self.cards_canvas.itemconfig(
-                                   self.cards_window, width=e.width))
+        self.cards_canvas.bind("<Configure>", self._on_canvas_resize)
         self.cards_canvas.configure(yscrollcommand=self.cards_scroll.set)
         self.cards_canvas.pack(side="left", fill="both", expand=True)
         self.cards_scroll.pack(side="right", fill="y")
@@ -877,6 +882,37 @@ class JohnsonDownload:
         self.all_results = []
         self.current_page = 0
         self.card_images = {}  # ref pour éviter le GC
+
+    @staticmethod
+    def _cols_for_width(w):
+        """1 colonne en fenêtre étroite, 2 en moyenne, 3 en grande."""
+        if w < 640:
+            return 1
+        if w < 1060:
+            return 2
+        return 3
+
+    def _on_canvas_resize(self, event):
+        self.cards_canvas.itemconfig(self.cards_window, width=event.width)
+        cols = self._cols_for_width(event.width)
+        if cols != self._cols and self.all_results:
+            if self._relayout_job:
+                self.root.after_cancel(self._relayout_job)
+            self._relayout_job = self.root.after(120, self._relayout_cards)
+        elif not self.all_results:
+            self._cols = cols
+
+    def _relayout_cards(self):
+        """Replace les cartes existantes dans la nouvelle grille (sans réseau)."""
+        self._relayout_job = None
+        cols = self._cols_for_width(self.cards_canvas.winfo_width())
+        self._cols = cols
+        for c in range(4):
+            self.cards_inner.columnconfigure(c, weight=1 if c < cols else 0,
+                                             uniform="card" if c < cols else "")
+        for i, card in enumerate(self.cards_inner.winfo_children()):
+            row, col = divmod(i, cols)
+            card.grid_configure(row=row, column=col)
 
     def _on_cards_wheel(self, event):
         self.cards_canvas.yview_scroll(int(-event.delta / 120), "units")
@@ -889,7 +925,11 @@ class JohnsonDownload:
             w.destroy()
         self.card_images.clear()
 
-        cols = 2  # 2 cartes par ligne
+        cols = self._cols_for_width(self.cards_canvas.winfo_width())
+        self._cols = cols
+        for c in range(4):
+            self.cards_inner.columnconfigure(c, weight=1 if c < cols else 0,
+                                             uniform="card" if c < cols else "")
         for i, r in enumerate(results):
             row, col = divmod(i, cols)
             self._make_card(self.cards_inner, i, r, row, col)
@@ -928,54 +968,215 @@ class JohnsonDownload:
         parent.columnconfigure(col, weight=1)
 
         # --- Zone image (180x102, style YouTube)
-        holder = tk.Label(card, text="⏳", bg=BORDER, fg=MUTED,
-                          font=("Segoe UI", 18), width=24, height=6)
-        holder.pack(side="left", fill="y", padx=8, pady=8)
+        holder_box = tk.Frame(card, bg=BORDER, width=180, height=102)
+        holder_box.pack_propagate(False)
+        holder_box.pack(side="left", padx=8, pady=8)
+        holder = tk.Label(holder_box, text="⏳", bg=BORDER, fg=MUTED,
+                          font=("Segoe UI", 18))
+        holder.pack(fill="both", expand=True)
 
-        # --- Infos
+        # --- Infos (responsive : la largeur du texte suit la fenetre)
         info = tk.Frame(card, bg=CARD)
         info.pack(side="left", fill="both", expand=True, padx=(0, 8), pady=8)
-        self._label(info, r.get("title") or "(sans titre)", 11, True,
-                    wraplength=330, justify="left", anchor="nw"
-                    ).pack(anchor="w", pady=(0, 4))
+        title_lbl = self._label(info, r.get("title") or "(sans titre)", 11, True,
+                                justify="left", anchor="nw")
+        title_lbl.pack(anchor="w", fill="x", pady=(0, 4))
         meta = " | ".join(x for x in (r.get("channel"), r.get("duration")) if x)
         self._label(info, meta or "—", 9, color=MUTED).pack(anchor="w")
         badge = tk.Label(info, text=r.get("kind", "Vidéo"), bg=BADGE_BG, fg=BADGE_FG,
                          font=("Segoe UI", 8, "bold"), padx=6, pady=2)
-        badge.pack(anchor="w", pady=(6, 0))
+        badge.pack(anchor="w", pady=(4, 0))
 
-        self._button(info, "⬇️ Télécharger",
+        # Boutons sur UNE ligne, alignes en bas de la carte
+        btn_row = tk.Frame(info, bg=CARD)
+        btn_row.pack(side="bottom", anchor="w", pady=(6, 0))
+        self._button(btn_row, "⬇️ Télécharger",
                      lambda idx=index: self._download_index(idx),
                      bg=GREEN, fg="white", hover="#27ae60", padx=10, pady=5,
-                     font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(6, 0))
-        self._button(info, "➕ Ajouter à la file",
+                     font=("Segoe UI", 9, "bold")).pack(side="left")
+        self._button(btn_row, "👁 Voir",
+                     lambda idx=index: self._preview_index(idx),
+                     bg=ACCENT, fg="white", hover="#2980b9", padx=10, pady=5,
+                     font=("Segoe UI", 9, "bold")).pack(side="left", padx=(6, 0))
+        self._button(btn_row, "➕ File",
                      lambda idx=index: self._queue_index(idx),
-                     padx=10, pady=4, font=("Segoe UI", 9)
-                     ).pack(anchor="w", pady=(2, 0))
+                     padx=10, pady=5, font=("Segoe UI", 9)
+                     ).pack(side="left", padx=(6, 0))
+
+        def _retitle(event, lbl=title_lbl, _card=card):
+            # wraplength suit la largeur reelle de la carte (responsive)
+            w = _card.winfo_width() - 180 - 16 - 8 - 24
+            if w > 100:
+                lbl.config(wraplength=w)
+        card.bind("<Configure>", _retitle)
 
         # --- Chargement de la grande image en arrière-plan
         thumb = r.get("thumb")
         if thumb:
             threading.Thread(target=self._load_card_image,
                              args=(holder, thumb), daemon=True).start()
+        else:
+            holder.config(text="🎵" if "Audio" in str(r.get("kind", "")) else "🖼")
 
     def _load_card_image(self, holder, url):
+        # Téléchargement + redimensionnement dans ce thread ; le PhotoImage est
+        # créé dans le thread Tk principal (obligatoire pour l'exe PyInstaller).
+        def _fallback(symbol="🖼"):
+            def _f():
+                if holder.winfo_exists():
+                    holder.config(text=symbol)
+            self.root.after(0, _f)
+
         try:
-            headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-            data = requests.get(url, headers=headers, timeout=12).content
-            from PIL import Image, ImageTk
-            import io
-            img = Image.open(io.BytesIO(data)).convert("RGB")
-            img.thumbnail((180, 102), Image.LANCZOS)
-            photo = ImageTk.PhotoImage(img)
+            img = self._pil_cache.get(url)
+            if img is None:
+                from PIL import Image
+                import io
+                headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+                data = requests.get(url, headers=headers, timeout=12).content
+                img = Image.open(io.BytesIO(data)).convert("RGB")
+                img.thumbnail((180, 102), Image.LANCZOS)
+                self._pil_cache[url] = img
+        except ImportError:
+            self.root.after(0, lambda: self.log(
+                "Pillow manquant : les miniatures sont désactivées (pip install pillow)."))
+            _fallback()
+            return
         except Exception:
+            _fallback()
             return
 
         def _do():
-            if holder.winfo_exists():
-                self.card_images[id(holder)] = photo
-                holder.config(image=photo, text="", width=180, height=102)
+            if not holder.winfo_exists():
+                return
+            try:
+                from PIL import ImageTk
+                photo = ImageTk.PhotoImage(img)
+            except Exception:
+                _fallback()
+                return
+            self.card_images[id(holder)] = photo
+            holder.config(image=photo, text="")
         self.root.after(0, _do)
+
+    def _preview_index(self, index):
+        """Apercu SANS telecharger : titre, description, duree + la vignette."""
+        if index >= len(self.all_results):
+            return
+        item = self.all_results[index]
+        self._open_preview(item)
+
+    def _open_preview(self, item):
+        win = tk.Toplevel(self.root)
+        win.title("Aperçu — Johnson Download")
+        win.geometry("520x520")
+        win.configure(bg=CARD)
+        win.transient(self.root)
+
+        top = tk.Frame(win, bg=CARD)
+        top.pack(fill="x", padx=12, pady=10)
+        img_lbl = tk.Label(top, text="⏳ Chargement de l'aperçu...", bg=BORDER,
+                           fg=MUTED, font=("Segoe UI", 12), width=44, height=11)
+        img_lbl.pack(fill="x", expand=True)
+
+        body = tk.Frame(win, bg=CARD)
+        body.pack(fill="both", expand=True, padx=12)
+        title_lbl = self._label(body, item.get("title") or "(sans titre)", 13, True,
+                                justify="left")
+        title_lbl.pack(anchor="w", fill="x", pady=(0, 4))
+        meta_lbl = self._label(body, "Lecture des informations...", 9, color=MUTED,
+                               justify="left")
+        meta_lbl.pack(anchor="w", fill="x", pady=(0, 6))
+        desc_lbl = self._label(body, "", 9, justify="left")
+        desc_lbl.pack(anchor="w", fill="both", expand=True)
+
+        def _reflow(event=None, _w=win, _t=title_lbl, _m=meta_lbl, _d=desc_lbl):
+            # Responsive : le texte epouse la largeur reelle de la fenetre
+            w = _w.winfo_width() - 40
+            if w > 160:
+                for l in (_t, _m, _d):
+                    l.config(wraplength=w)
+        win.bind("<Configure>", _reflow)
+
+        btns = tk.Frame(win, bg=CARD)
+        btns.pack(fill="x", padx=12, pady=10)
+        url = item.get("url", "")
+        self._button(btns, "⬇️ Télécharger maintenant",
+                     lambda: (win.destroy(), self._start(url, self.search_format_var.get())),
+                     bg=GREEN, fg="white", hover="#27ae60",
+                     padx=12, pady=6, font=("Segoe UI", 9, "bold")).pack(side="left")
+        self._button(btns, "➕ Ajouter à la file",
+                     lambda: (win.destroy(), self.add_to_queue(
+                         url, self.search_format_var.get(), item.get("title", ""))),
+                     padx=12, pady=6, font=("Segoe UI", 9)).pack(side="left", padx=6)
+        self._button(btns, "Fermer", win.destroy,
+                     padx=12, pady=6).pack(side="right")
+
+        def _load_preview():
+            # 1. Grande vignette (haute qualite maxresdefault si possible)
+            big_url = item.get("thumb") or ""
+            if "i.ytimg.com" in big_url:
+                big_url = big_url.replace("mqdefault", "maxresdefault")
+            img = None
+            if big_url:
+                try:
+                    data = requests.get(
+                        big_url, headers={"User-Agent": "Mozilla/5.0"},
+                        timeout=12).content
+                    from PIL import Image
+                    import io
+                    img = Image.open(io.BytesIO(data)).convert("RGB")
+                    if img.size[0] < 200:
+                        raise ValueError("trop petite")
+                    img.thumbnail((460, 260), Image.LANCZOS)
+                except Exception:
+                    img = None
+
+            def _show_img():
+                if not img_lbl.winfo_exists():
+                    return
+                if img is not None:
+                    try:
+                        from PIL import ImageTk
+                        photo = ImageTk.PhotoImage(img)
+                        img_lbl._photo = photo  # garder une reference
+                        img_lbl.config(image=photo, text="", width=460, height=260)
+                        img_lbl.pack_configure(fill="x", expand=True)
+                    except Exception:
+                        pass
+                else:
+                    img_lbl.config(text="Aperçu d'image indisponible")
+            self.root.after(0, _show_img)
+
+            # 2. Infos reelles via yt-dlp (sans telecharger le media)
+            desc, meta = "", ""
+            if HAS_YTDLP:
+                try:
+                    opts = {"quiet": True, "no_warnings": True,
+                            "skip_download": True, "noplaylist": True}
+                    with yt_dlp.YoutubeDL(opts) as ydl:
+                        info = ydl.extract_info(url, download=False)
+                    dur = format_duration(info.get("duration"))
+                    views = info.get("view_count")
+                    up = info.get("uploader") or info.get("channel") or ""
+                    bits = [x for x in (up, dur,
+                            f"{views:,} vues".replace(",", " ") if views else "") if x]
+                    meta = " | ".join(bits) if bits else url
+                    desc = (info.get("description") or "").strip()
+                    if len(desc) > 600:
+                        desc = desc[:600] + "…"
+                except Exception as ex:
+                    meta = ("Aperçu indisponible pour ce lien (la lecture se "
+                            "fera normalement au téléchargement).")
+
+            def _show_info():
+                if not meta_lbl.winfo_exists():
+                    return
+                meta_lbl.config(text=meta or url)
+                desc_lbl.config(text=desc or "Pas de description.")
+            self.root.after(0, _show_info)
+
+        threading.Thread(target=_load_preview, daemon=True).start()
 
     def _download_index(self, index):
         if self.busy or index >= len(self.all_results):
@@ -1168,25 +1369,34 @@ class JohnsonDownload:
             # Pour la page N : on récupère (N+1)*20 résultats et on garde la tranche
             want = (page + 1) * per_source
             entries = []
+            source_lists = []
             with yt_dlp.YoutubeDL(opts) as ydl:
                 if prefix == "all":
                     # Toutes plateformes : fusion en parallèle des sources supportées
                     import concurrent.futures
                     def fetch(key):
                         try:
-                            sub = ydl.extract_info(f"{key}:{query}", download=False)
+                            sub = ydl.extract_info(f"{key[:-2]}{want}:{query}", download=False)
                             return (sub or {}).get("entries") or []
                         except Exception:
                             return []
                     with concurrent.futures.ThreadPoolExecutor(
                             max_workers=len(SEARCH_ALL_SOURCES)) as ex:
-                        for lst in ex.map(fetch, SEARCH_ALL_SOURCES):
-                            entries.extend(lst)
+                        source_lists = list(ex.map(fetch, SEARCH_ALL_SOURCES))
                 else:
                     info = ydl.extract_info(f"{prefix}{want}:{query}", download=False)
                     entries = (info or {}).get("entries") or []
             # Tranche correspondant à la page demandée
-            entries = entries[page * per_source:want]
+            if prefix != "all":
+                entries = entries[page * per_source:want]
+            else:
+                # Fusion « Tout » : tranche de chaque source, puis alternance
+                groups = [lst[page * per_source:want] for lst in source_lists]
+                entries = []
+                for i in range(max((len(g) for g in groups), default=0)):
+                    for g in groups:
+                        if i < len(g):
+                            entries.append(g[i])
             results = []
             for e in entries:
                 if not e:
@@ -1238,7 +1448,7 @@ class JohnsonDownload:
                 text=f"{len(results)} résultats pour « {query} » — grandes cartes avec image, "
                      f"clic sur « Télécharger » pour choisir un résultat.")
             self.set_status("Recherche terminée.", GREEN)
-            self.show_page(0)
+            self.show_page(page)
         else:
             for w in self.cards_inner.winfo_children():
                 w.destroy()
