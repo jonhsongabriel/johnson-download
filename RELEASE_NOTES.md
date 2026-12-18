@@ -1,12 +1,17 @@
-## Johnson Download v2.8.4 — Interface responsive + corrections
+## Johnson Download v2.9.0 — Version Pro (paiement unique)
+
+### Nouveau
+- 🔑 Licence **Pro** : clé vérifiée hors ligne (signature Ed25519), activation par un bouton à côté du numéro de version
+- ⭐ Pro : file d'attente illimitée, playlists et albums complets (rangés dans leur propre dossier)
+- Version gratuite : file limitée à 3 éléments, 1er élément d'une playlist
 
 ### Interface
-- Grille de résultats responsive : 1, 2 ou 3 colonnes selon la largeur de la fenêtre
-- Zone d'image en pixels fixes, titres qui suivent la largeur réelle de la carte
-- Barre de progression et statut sur des lignes séparées (plus de chevauchement)
-- Fenêtre plus grande par défaut (980x760), minimum réduit (560x560)
+- Grille de cartes cohérente avec la largeur de la fenêtre : 1 colonne (< 860 px), 2 (< 1280 px), 3 au-delà
+- Largeur minimale de la fenêtre : 740 px
 
-### Corrections
-- Miniatures : Pillow ajouté aux dépendances, cache des images, icône de repli si échec
-- Pagination : la page cliquée est maintenant bien celle affichée
-- Recherche « Tout » : les pages 2 et suivantes chargent de nouveaux résultats
+## Johnson Download v2.8.4 — Interface responsive + corrections
+
+- Grille de résultats responsive, zone d'image en pixels fixes, titres adaptés à la largeur
+- Barre de progression et statut sur des lignes séparées
+- Miniatures : Pillow ajouté aux dépendances, cache, icône de repli
+- Pagination corrigée, recherche « Tout » : pages 2+ avec de nouveaux résultats

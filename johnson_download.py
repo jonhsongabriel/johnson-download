@@ -39,9 +39,14 @@ try:
 except ImportError:
     HAS_YTDLP = False
 
+try:
+    import licensing  # licence Pro hors ligne (voir licensing.py)
+except ImportError:
+    licensing = None
+
 # ---------------------------------------------------------------- Constantes
 APP_NAME = "Johnson Download"
-APP_VERSION = "2.8.4"  # interface responsive (grille 1-3 colonnes), miniatures, pagination corrigée
+APP_VERSION = "2.9.0"  # licence Pro (paiement unique), playlists Pro, file limitée en gratuit
 
 PAYPAL_URL = "https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com"
 SPONSOR_URL = "https://github.com/sponsors/jonhsongabriel"
@@ -69,6 +74,9 @@ APP_DIR = (os.path.dirname(os.path.abspath(sys.argv[0]))
 ICON_PNG = os.path.join(BASE_DIR, "assets", "gj-menu-icon.png")
 ICON_ICO = os.path.join(BASE_DIR, "assets", "johnson.ico")
 DEFAULT_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "Johnson Download")
+
+FREE_QUEUE_LIMIT = 3   # éléments max dans la file en version gratuite
+BUY_URL = ""           # lien de votre page de vente (Gumroad, Lemon Squeezy...)
 
 SEARCH_COUNT = 20  # résultats par page
 # Sources de recherche — seules celles SUPPORTÉES par yt-dlp (testées réellement)
@@ -194,8 +202,15 @@ def normalize_url(text):
     return text
 
 
-def build_ytdlp_opts(fmt, outdir, ffmpeg_path, hook):
-    """Options yt-dlp selon le format choisi."""
+def is_playlist_url(url):
+    """Vrai pour une page de playlist/album (pas pour une vidéo ouverte dans une playlist)."""
+    u = (url or "").lower()
+    return ("/playlist?" in u or "/sets/" in u or "/album/" in u
+            or ("list=" in u and "watch?v=" not in u and "youtu.be/" not in u))
+
+
+def build_ytdlp_opts(fmt, outdir, ffmpeg_path, hook, pro=False, url=""):
+    """Options yt-dlp selon le format choisi (playlists complètes réservées au Pro)."""
     opts = {
         "outtmpl": os.path.join(outdir, "%(title).150s.%(ext)s"),
         "progress_hooks": [hook],
@@ -208,6 +223,13 @@ def build_ytdlp_opts(fmt, outdir, ffmpeg_path, hook):
         "quiet": True,
         "no_warnings": True,
     }
+    if is_playlist_url(url):
+        if pro:  # Pro : toute la playlist, rangée dans son propre dossier
+            opts["noplaylist"] = False
+            opts["outtmpl"] = os.path.join(
+                outdir, "%(playlist_title&{}/|)s%(title).150s.%(ext)s")
+        else:    # Gratuit : seulement le premier élément
+            opts["playlistend"] = 1
     if ffmpeg_path:
         opts["ffmpeg_location"] = ffmpeg_path
     if fmt == FMT_MP3:
@@ -235,7 +257,7 @@ class JohnsonDownload:
         self.root = root
         self.root.title(f"{APP_NAME} {APP_VERSION}")
         self.root.geometry("980x760")
-        self.root.minsize(560, 560)
+        self.root.minsize(740, 560)
         self.root.configure(bg=BG)
 
         self.logo_img = None
@@ -355,6 +377,10 @@ class JohnsonDownload:
         ver = tk.Label(title_row, text=f" v{APP_VERSION} ", bg=BADGE_BG, fg=BADGE_FG,
                        font=("Segoe UI", 8, "bold"))
         ver.pack(side="left", padx=(8, 0), pady=(6, 0))
+        self.license_btn = self._button(title_row, "", self.show_license, padx=8, pady=2,
+                                        font=("Segoe UI", 8, "bold"))
+        self.license_btn.pack(side="left", padx=(8, 0), pady=(6, 0))
+        self._refresh_license_btn()
         self._label(titles, "⚡ Téléchargez tout : vidéos, MP3, images, documents…",
                     10, color=TEXT).pack(anchor="w")
         self._label(titles, "Gratuit • Sans publicité • FFmpeg inclus",
@@ -367,6 +393,58 @@ class JohnsonDownload:
         self._build_rest(outer)
 
     # ------------------------------------------------------- Mise à jour (CDC 13)
+    def _refresh_license_btn(self):
+        self.license_btn.config(text="⭐ Pro" if self.pro_active() else "🔑 Activer Pro")
+
+    def show_license(self):
+        win = tk.Toplevel(self.root)
+        win.title("Licence Pro")
+        win.configure(bg=BG)
+        win.geometry("540x330")
+        win.transient(self.root)
+        win.grab_set()
+        pad = tk.Frame(win, bg=BG)
+        pad.pack(fill="both", expand=True, padx=20, pady=16)
+        info = licensing.license_info() if licensing else None
+        if info:
+            self._label(pad, "⭐ Johnson Download Pro est activé", 13, True, GREEN
+                        ).pack(anchor="w")
+            self._label(pad, f"Licence : {info.get('e', '')}  (émise le {info.get('i', '')})",
+                        10, color=MUTED).pack(anchor="w", pady=(6, 0))
+            self._button(pad, "Fermer", win.destroy, padx=14, pady=6).pack(anchor="w", pady=16)
+            return
+        self._label(pad, "Passez à Pro — paiement unique", 13, True, ACCENT).pack(anchor="w")
+        self._label(pad, f"• File d'attente illimitée (gratuit : {FREE_QUEUE_LIMIT})\n"
+                         "• Playlists et albums complets (gratuit : 1er élément)\n"
+                         "• Soutien au développement du logiciel",
+                    10, justify="left").pack(anchor="w", pady=(8, 10))
+        self._label(pad, "Collez votre clé de licence :", 10, color=MUTED).pack(anchor="w")
+        entry = self._entry(pad, font=("Consolas", 10))
+        entry.pack(fill="x", ipady=6, pady=(4, 8))
+        msg = self._label(pad, "", 9, color=RED, anchor="w", justify="left", wraplength=480)
+        msg.pack(anchor="w")
+
+        def activate():
+            if licensing is None or not getattr(licensing, "HAS_CRYPTO", False):
+                msg.config(text="Module de licence indisponible (pip install cryptography).")
+                return
+            if licensing.save_license(entry.get()):
+                self._refresh_license_btn()
+                messagebox.showinfo(APP_NAME, "Merci ! Johnson Download Pro est activé. ⭐")
+                win.destroy()
+            else:
+                msg.config(text="Clé invalide. Vérifiez qu'elle est copiée en entier.")
+
+        row = tk.Frame(pad, bg=BG)
+        row.pack(anchor="w", pady=10)
+        self._button(row, "✅ Activer", activate, bg=GREEN, fg="white", hover="#27ae60",
+                     padx=14, pady=7, font=("Segoe UI", 10, "bold")).pack(side="left")
+        if BUY_URL:
+            self._button(row, "🛒 Acheter Pro", lambda: webbrowser.open(BUY_URL),
+                         bg=ACCENT, fg="white", padx=14, pady=7,
+                         font=("Segoe UI", 10, "bold")).pack(side="left", padx=(8, 0))
+        self._button(row, "Fermer", win.destroy, padx=14, pady=7).pack(side="left", padx=(8, 0))
+
     def check_update(self):
         """Compare la version locale à la dernière release GitHub."""
         if not HAS_MODULES:
@@ -504,7 +582,17 @@ class JohnsonDownload:
         self._build_ui()
 
     # ------------------------------------------------------------- File d'attente
+    def pro_active(self):
+        return bool(licensing and licensing.is_pro())
+
     def add_to_queue(self, url, fmt, title=""):
+        if not self.pro_active() and len(self.queue) >= FREE_QUEUE_LIMIT:
+            if messagebox.askyesno(
+                    APP_NAME,
+                    f"La version gratuite limite la file à {FREE_QUEUE_LIMIT} éléments.\n\n"
+                    "Passer à Pro (file illimitée, playlists complètes) ?"):
+                self.show_license()
+            return
         self.queue.append({"url": url, "fmt": fmt, "title": title})
         self.log(f"Ajouté à la file ({len(self.queue)}) : {title or url}")
         if not self.queue_running:
@@ -886,9 +974,9 @@ class JohnsonDownload:
     @staticmethod
     def _cols_for_width(w):
         """1 colonne en fenêtre étroite, 2 en moyenne, 3 en grande."""
-        if w < 640:
+        if w < 860:
             return 1
-        if w < 1060:
+        if w < 1280:
             return 2
         return 3
 
@@ -1534,7 +1622,12 @@ class JohnsonDownload:
         if not ffmpeg_path:
             self.log("FFmpeg introuvable : téléchargement en fichier unique (qualité limitée).")
         self.log(f"Analyse du lien : {url}")
-        opts = build_ytdlp_opts(fmt, self.download_dir, ffmpeg_path, self._hook)
+        pro = self.pro_active()
+        if is_playlist_url(url) and not pro:
+            self.log("Playlist détectée : la version gratuite télécharge le 1er élément. "
+                     "Passez à Pro pour toute la playlist.")
+        opts = build_ytdlp_opts(fmt, self.download_dir, ffmpeg_path, self._hook,
+                                pro=pro, url=url)
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(url, download=True)
