@@ -1,0 +1,11 @@
+# 1) Installer les dépendances
+pip install -r requirements.txt
+
+# 2) UNE SEULE FOIS : créer vos clés (la clé privée reste sur VOTRE PC)
+python tools/make_license.py init
+
+# 3) Pour chaque vente : générer la clé du client
+python tools/make_license.py issue client@email.com
+
+# 4) Tester
+python johnson_download.py

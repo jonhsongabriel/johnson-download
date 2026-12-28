@@ -46,6 +46,7 @@ Name: "startup"; Description: "Lancer Johnson Download au démarrage de Windows"
 
 [Files]
 Source: "..\dist\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\docs\page-pro.html"; DestDir: "{app}\docs"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]

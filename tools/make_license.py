@@ -3,6 +3,7 @@
 
   python tools/make_license.py init                  -> crée la paire de clés (une seule fois)
   python tools/make_license.py issue client@mail.com -> génère une clé de licence à envoyer
+  python tools/make_license.py batch 50              -> génère 50 clés numérotées (fichier cles-pro.csv)
 """
 import base64
 import datetime
@@ -51,15 +52,40 @@ def init():
     print("Clé publique écrite dans licensing.py -> recompilez l'application.")
 
 
-def issue(email):
+def _private():
     if not os.path.exists(PRIVATE_FILE):
         sys.exit("Lancez d'abord :  python tools/make_license.py init")
     with open(PRIVATE_FILE, encoding="utf-8") as f:
-        private = Ed25519PrivateKey.from_private_bytes(b64d(f.read().strip()))
-    payload = {"v": 1, "p": "pro", "e": email,
+        return Ed25519PrivateKey.from_private_bytes(b64d(f.read().strip()))
+
+
+def make_key(private, label):
+    payload = {"v": 1, "p": "pro", "e": label,
                "i": datetime.date.today().isoformat()}
     body = json.dumps(payload, separators=(",", ":")).encode("utf-8")
-    print(PREFIX + b64(body) + "." + b64(private.sign(body)))
+    return PREFIX + b64(body) + "." + b64(private.sign(body))
+
+
+def issue(email):
+    print(make_key(_private(), email))
+
+
+def batch(count):
+    """Crée `count` clés numérotées dans cles-pro.csv (à garder hors de GitHub)."""
+    private = _private()
+    path = os.path.join(HERE, "cles-pro.csv")
+    start = 1
+    if os.path.exists(path):  # on continue la numérotation, sans écraser
+        with open(path, encoding="utf-8") as f:
+            start = max(0, len(f.read().splitlines()) - 1) + 1
+    new = not os.path.exists(path)
+    with open(path, "a", encoding="utf-8-sig", newline="") as f:
+        if new:
+            f.write("numero;cle;donnee_a\n")
+        for n in range(start, start + count):
+            f.write(f"{n:03d};{make_key(private, 'client-%03d' % n)};\n")
+    print(f"{count} clés ajoutées dans {path}")
+    print("Une clé par client : notez dans la colonne « donnee_a » à qui vous l'avez donnée.")
 
 
 if __name__ == "__main__":
@@ -67,5 +93,7 @@ if __name__ == "__main__":
         init()
     elif len(sys.argv) == 3 and sys.argv[1] == "issue":
         issue(sys.argv[2])
+    elif len(sys.argv) == 3 and sys.argv[1] == "batch" and sys.argv[2].isdigit():
+        batch(int(sys.argv[2]))
     else:
         print(__doc__)

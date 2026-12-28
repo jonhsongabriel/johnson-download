@@ -13,6 +13,7 @@ python -m PyInstaller --noconfirm --onefile --windowed `
     --name "Johnson Download" `
     --icon "assets\johnson.ico" `
     --add-data "assets;assets" `
+    --add-data "docs\page-pro.html;docs" `
     --add-binary "ffmpeg_bin\ffmpeg.exe;." `
     --collect-all tkinterweb --collect-all PIL `
     johnson_download.py

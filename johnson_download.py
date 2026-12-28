@@ -75,6 +75,8 @@ ICON_ICO = os.path.join(BASE_DIR, "assets", "johnson.ico")
 DEFAULT_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "Johnson Download")
 
 FREE_QUEUE_LIMIT = 3   # éléments max dans la file en version gratuite
+PRO_PARALLEL = 3       # téléchargements simultanés en version Pro
+PRO_MAX_SPEED = "0"    # illimitée ; gratuit : "5M" (5 Mo/s) — argument de vente Pro
 BUY_URL = ""           # lien de votre page de vente (Gumroad, Lemon Squeezy...)
 
 SEARCH_COUNT = 20  # résultats par page
@@ -209,7 +211,7 @@ def is_playlist_url(url):
 
 
 def build_ytdlp_opts(fmt, outdir, ffmpeg_path, hook, pro=False, url=""):
-    """Options yt-dlp selon le format choisi (playlists complètes réservées au Pro)."""
+    """Options yt-dlp selon le format choisi (playlists, 4K, vitesse : réservés au Pro)."""
     opts = {
         "outtmpl": os.path.join(outdir, "%(title).150s.%(ext)s"),
         "progress_hooks": [hook],
@@ -222,6 +224,9 @@ def build_ytdlp_opts(fmt, outdir, ffmpeg_path, hook, pro=False, url=""):
         "quiet": True,
         "no_warnings": True,
     }
+    if not pro:
+        opts["max_height"] = 1080   # gratuit plafonné au 1080p
+        opts["ratelimit"] = 5 * 1024 * 1024  # gratuit limité à 5 Mo/s
     if is_playlist_url(url):
         if pro:  # Pro : toute la playlist, rangée dans son propre dossier
             opts["noplaylist"] = False
@@ -235,7 +240,7 @@ def build_ytdlp_opts(fmt, outdir, ffmpeg_path, hook, pro=False, url=""):
         opts["format"] = "bestaudio/best"
         opts["postprocessors"] = [{"key": "FFmpegExtractAudio",
                                    "preferredcodec": "mp3",
-                                   "preferredquality": "192"}]
+                                   "preferredquality": "192" if not pro else "0"}]
         return opts
     height = {FMT_1080: 1080, FMT_720: 720}.get(fmt)
     if ffmpeg_path:
@@ -276,6 +281,7 @@ class JohnsonDownload:
         self.cancel_flag = False
         self.busy = False
         self.queue = []          # file d'attente [{url, fmt, title}]
+        self.active_downloads = []  # téléchargements en cours (Pro : parallèle)
         self.queue_running = False
         self.history = []        # [{title, url, fmt}]
         if HAS_MODULES:
@@ -415,6 +421,10 @@ class JohnsonDownload:
         self._label(pad, "Passez à Pro — paiement unique", 13, True, ACCENT).pack(anchor="w")
         self._label(pad, f"• File d'attente illimitée (gratuit : {FREE_QUEUE_LIMIT})\n"
                          "• Playlists et albums complets (gratuit : 1er élément)\n"
+                         "• Vitesse illimitée + 3 téléchargements en parallèle "
+                         "(gratuit : 5 Mo/s, 1 à la fois)\n"
+                         "• Qualité jusqu'à la 4K et MP3 320 kbps "
+                         "(gratuit : 1080p / 192 kbps)\n"
                          "• Soutien au développement du logiciel",
                     10, justify="left").pack(anchor="w", pady=(8, 10))
         self._label(pad, "Collez votre clé de licence :", 10, color=MUTED).pack(anchor="w")
@@ -439,10 +449,28 @@ class JohnsonDownload:
         self._button(row, "✅ Activer", activate, bg=GREEN, fg="white", hover="#27ae60",
                      padx=14, pady=7, font=("Segoe UI", 10, "bold")).pack(side="left")
         if BUY_URL:
-            self._button(row, "🛒 Acheter Pro", lambda: webbrowser.open(BUY_URL),
+            self._button(row, "🛒 Acheter Pro", self.open_buy_page,
                          bg=ACCENT, fg="white", padx=14, pady=7,
                          font=("Segoe UI", 10, "bold")).pack(side="left", padx=(8, 0))
         self._button(row, "Fermer", win.destroy, padx=14, pady=7).pack(side="left", padx=(8, 0))
+
+    def open_buy_page(self):
+        """Ouvre la page de vente Pro (locale si elle existe, sinon BUY_URL)."""
+        if BUY_URL:
+            webbrowser.open(BUY_URL)
+            return
+        candidates = [os.path.join(BASE_DIR, "docs", "page-pro.html"),
+                      os.path.join(APP_DIR, "docs", "page-pro.html")]
+        local = next((c for c in candidates if os.path.exists(c)), None)
+        if local:
+            webbrowser.open("file:///" + os.path.abspath(local).replace("\\", "/"))
+        else:
+            messagebox.showinfo(
+                APP_NAME,
+                "Pour acheter Johnson Download Pro :\n\n"
+                f"MVola / Orange Money : {SUPPORT_NUMBER}\n"
+                f"PayPal : {PAYPAL_URL}\n\n"
+                "Vous recevrez votre clé JD1-... après le paiement.")
 
     def check_update(self):
         """Compare la version locale à la dernière release GitHub."""
@@ -585,7 +613,8 @@ class JohnsonDownload:
         return bool(licensing and licensing.is_pro())
 
     def add_to_queue(self, url, fmt, title=""):
-        if not self.pro_active() and len(self.queue) >= FREE_QUEUE_LIMIT:
+        limit = 0 if self.pro_active() else FREE_QUEUE_LIMIT
+        if limit and len(self.queue) + len(self.active_downloads) >= limit:
             if messagebox.askyesno(
                     APP_NAME,
                     f"La version gratuite limite la file à {FREE_QUEUE_LIMIT} éléments.\n\n"
@@ -598,15 +627,23 @@ class JohnsonDownload:
             self._run_queue()
 
     def _run_queue(self):
+        """Lance les téléchargements de la file — en parallèle pour les Pro."""
         if not self.queue:
             self.queue_running = False
             self.set_status("File d'attente terminée.", GREEN)
             return
         self.queue_running = True
-        item = self.queue[0]
-        self.set_status(f"File : {len(self.queue)} élément(s) restant(s)…", MUTED)
-        threading.Thread(target=self._download, args=(item["url"], item["fmt"], True),
-                         daemon=True).start()
+        max_slots = PRO_PARALLEL if self.pro_active() else 1
+        while len(self.active_downloads) < max_slots and self.queue:
+            item = self.queue.pop(0)
+            self.active_downloads.append(item)
+            self.set_status(f"File : {len(self.queue) + len(self.active_downloads)} "
+                            f"élément(s) en cours…", MUTED)
+            threading.Thread(target=self._download,
+                             args=(item["url"], item["fmt"], True),
+                             daemon=True).start()
+            if max_slots == 1:
+                break
 
     # ------------------------------------------------------------- Historique
     def _build_history_tab(self, tab):
@@ -1576,10 +1613,18 @@ class JohnsonDownload:
                 if ok is False and fmt == FMT_AUTO and not self.cancel_flag:
                     self.log("Aucune vidéo détectée, essai en téléchargement direct...")
                     ok, msg = self._download_direct(url)
-            if from_queue and self.queue:
-                done_item = self.queue.pop(0)
-                self.add_history(msg.strip("✅ Téléchargé : ").strip("✅ Fichier enregistré : ")
-                                 or done_item["title"], done_item["url"], done_item["fmt"])
+            if from_queue and from_queue is True:
+                done_item = None
+                for it in list(self.active_downloads):
+                    if it["url"] == url:
+                        done_item = it
+                        self.active_downloads.remove(it)
+                        break
+                if done_item is not None:
+                    self.add_history(msg.strip("✅ Téléchargé : ")
+                                     .strip("✅ Fichier enregistré : ")
+                                     or done_item["title"], done_item["url"],
+                                     done_item["fmt"])
             self._finish(ok, msg)
             if from_queue:
                 # passe au suivant après un court délai (laisse l'UI respirer)
@@ -1589,8 +1634,11 @@ class JohnsonDownload:
                 self._finish(None, "Téléchargement annulé.")
             else:
                 self._finish(False, f"Erreur : {e}")
-            if from_queue and self.queue:
-                self.queue.pop(0)
+            if from_queue:
+                for it in list(self.active_downloads):
+                    if it["url"] == url:
+                        self.active_downloads.remove(it)
+                        break
                 self.root.after(800, self._run_queue)
 
     def _hook(self, d):
@@ -1623,8 +1671,13 @@ class JohnsonDownload:
         if is_playlist_url(url) and not pro:
             self.log("Playlist détectée : la version gratuite télécharge le 1er élément. "
                      "Passez à Pro pour toute la playlist.")
+        if not pro:
+            self.log("Version gratuite : 5 Mo/s max, 1080p max. "
+                     "Passez à Pro pour la vitesse illimitée et la 4K.")
         opts = build_ytdlp_opts(fmt, self.download_dir, ffmpeg_path, self._hook,
                                 pro=pro, url=url)
+        if pro:
+            opts["concurrent_fragment_downloads"] = 8  # accélération Pro
         try:
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(url, download=True)

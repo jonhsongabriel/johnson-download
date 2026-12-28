@@ -22,3 +22,6 @@ venv/
 # OS
 Thumbs.db
 .DS_Store
+
+# Licences : NE JAMAIS PUBLIER
+tools/cles-pro.csv
