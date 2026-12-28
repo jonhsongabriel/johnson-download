@@ -45,3 +45,42 @@ def compare_versions(a: str, b: str) -> int:
 
 def release_url() -> str:
     return "https://github.com/jonhsongabriel/johnson-download/releases/latest"
+
+
+def latest_asset_url(timeout: int = 10) -> str | None:
+    """URL de l'exe du dernier release ('Johnson Download.exe'). None si offline."""
+    try:
+        r = requests.get(API, headers=UA, timeout=timeout)
+        if r.status_code != 200:
+            return None
+        for asset in r.json().get("assets", []):
+            name = asset.get("name", "")
+            if name.lower().endswith(".exe") and "setup" not in name.lower() \
+                    and "uninstall" not in name.lower():
+                return asset.get("browser_download_url")
+    except Exception:
+        pass
+    return None
+
+
+def download_update(dest: str, progress=None, timeout: int = 30) -> bool:
+    """Télécharge le nouvel exe dans `dest` (chemin temporaire). True si OK."""
+    url = latest_asset_url(timeout)
+    if not url:
+        return False
+    try:
+        with requests.get(url, headers=UA, stream=True, timeout=timeout,
+                          allow_redirects=True) as r:
+            r.raise_for_status()
+            total = int(r.headers.get("content-length", 0))
+            done = 0
+            with open(dest, "wb") as f:
+                for chunk in r.iter_content(chunk_size=1024 * 256):
+                    if chunk:
+                        f.write(chunk)
+                        done += len(chunk)
+                        if progress and total:
+                            progress(done / total * 100)
+        return True
+    except Exception:
+        return False

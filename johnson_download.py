@@ -9,7 +9,9 @@ Deux onglets simples :
 import os
 import re
 import shutil
+import subprocess
 import sys
+import tempfile
 import threading
 import webbrowser
 import tkinter as tk
@@ -22,7 +24,8 @@ try:
     from core.inspector import human_size, inspect_url
     from storage import db as store
     from automation import rules as auto
-    from core.updater import compare_versions, get_latest_version, release_url
+    from core.updater import (compare_versions, download_update,
+                              get_latest_version, release_url)
     HAS_MODULES = True
 except ImportError:
     HAS_MODULES = False
@@ -493,15 +496,56 @@ class JohnsonDownload:
                             APP_NAME,
                             f"Une nouvelle version est disponible : {latest}\n"
                             f"(vous avez {APP_VERSION})\n\n"
-                            f"Ouvrir la page de téléchargement ?"):
-                        webbrowser.open(release_url())
+                            "Installer la mise à jour maintenant ?\n"
+                            "(téléchargement automatique, aucune réinstallation)"):
+                        self._apply_update()
                     self.set_status(f"⬆ Version {latest} disponible !", GREEN)
                 else:
                     self.set_status(f"✅ Vous êtes à jour (v{APP_VERSION}).", GREEN)
             self.root.after(0, _show)
         threading.Thread(target=worker, daemon=True).start()
 
-    def _build_rest(self, outer):
+    def _apply_update(self):
+        """Mise à jour intégrée : télécharge le nouvel exe et le remplace au
+        redémarrage (script .cmd). Aucune réinstallation nécessaire."""
+        self.update_btn.config(state="disabled", text="⬇ Téléchargement…")
+        self.set_status("Téléchargement de la mise à jour…", MUTED)
+        tmp_exe = os.path.join(tempfile.gettempdir(), "JohnsonUpdate.exe")
+        bat = os.path.join(tempfile.gettempdir(), "JohnsonUpdate.bat")
+
+        def progress(pct):
+            self.root.after(0, lambda: self.set_status(
+                f"Téléchargement de la mise à jour… {pct:.0f}%", MUTED))
+
+        def worker():
+            ok = False
+            try:
+                ok = download_update(tmp_exe, progress)
+            except Exception:
+                ok = False
+
+            def _done():
+                self.update_btn.config(state="normal", text="🔄 Mise à jour")
+                if not ok:
+                    self.set_status("Échec de la mise à jour (réessayez plus tard).", RED)
+                    return
+                # Script : attend la fermeture de l'app, remplace l'exe, relance.
+                me = sys.executable if getattr(sys, "frozen", False) \
+                    else os.path.abspath(sys.argv[0])
+                with open(bat, "w", encoding="utf-8") as f:
+                    f.write(
+                        "@echo off\r\n"
+                        "timeout /t 2 /nobreak >nul\r\n"
+                        "taskkill /f /im \"Johnson Download.exe\" >nul 2>&1\r\n"
+                        "timeout /t 1 /nobreak >nul\r\n"
+                        f"copy /y \"{tmp_exe}\" \"{me}\" >nul\r\n"
+                        f"start \"\" \"{me}\"\r\n"
+                        f"del \"%~f0\"\r\n")
+                subprocess.Popen(["cmd", "/c", bat],
+                                 creationflags=subprocess.CREATE_NO_WINDOW)
+                self.root.after(300, self.root.destroy)  # quitte, le script prend le relais
+            self.root.after(0, _done)
+        threading.Thread(target=worker, daemon=True).start()
         # --- Pied de page (créé avant les onglets pour garder sa place)
         footer = tk.Frame(outer, bg=BG)
         footer.pack(side="bottom", fill="x", pady=(10, 0))
