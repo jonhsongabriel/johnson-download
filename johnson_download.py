@@ -546,6 +546,8 @@ class JohnsonDownload:
                 self.root.after(300, self.root.destroy)  # quitte, le script prend le relais
             self.root.after(0, _done)
         threading.Thread(target=worker, daemon=True).start()
+
+    def _build_rest(self, outer):
         # --- Pied de page (créé avant les onglets pour garder sa place)
         footer = tk.Frame(outer, bg=BG)
         footer.pack(side="bottom", fill="x", pady=(10, 0))
