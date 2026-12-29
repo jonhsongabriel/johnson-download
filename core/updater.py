@@ -48,15 +48,24 @@ def release_url() -> str:
 
 
 def latest_asset_url(timeout: int = 10) -> str | None:
-    """URL de l'exe du dernier release ('Johnson Download.exe'). None si offline."""
+    """URL de l'exe principal du dernier release.
+    On choisit 'Johnson.Download.exe' (nom normalisé par GitHub) : c'est l'exe
+    autonome. On exclut Setup/Portable/Uninstall qui ne sont pas la bonne cible."""
     try:
         r = requests.get(API, headers=UA, timeout=timeout)
         if r.status_code != 200:
             return None
-        for asset in r.json().get("assets", []):
-            name = asset.get("name", "")
-            if name.lower().endswith(".exe") and "setup" not in name.lower() \
-                    and "uninstall" not in name.lower():
+        assets = r.json().get("assets", [])
+        # 1er choix : l'exe autonome (Johnson.Download.exe)
+        for asset in assets:
+            name = asset.get("name", "").lower()
+            if name in ("johnson download.exe", "johnson.download.exe"):
+                return asset.get("browser_download_url")
+        # 2e choix : un exe qui n'est ni Setup, ni Portable, ni Uninstall
+        for asset in assets:
+            name = asset.get("name", "").lower()
+            if name.endswith(".exe") and not any(x in name for x in
+                    ("setup", "portable", "uninstall")):
                 return asset.get("browser_download_url")
     except Exception:
         pass
