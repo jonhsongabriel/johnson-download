@@ -49,7 +49,7 @@ except ImportError:
 
 # ---------------------------------------------------------------- Constantes
 APP_NAME = "Johnson Download"
-APP_VERSION = "2.9.0"  # licence Pro (paiement unique), playlists Pro, file limitée en gratuit
+APP_VERSION = "2.9.1"  # licence Pro (paiement unique), playlists Pro, file limitée en gratuit
 
 PAYPAL_URL = "https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com"
 SPONSOR_URL = "https://github.com/sponsors/jonhsongabriel"
