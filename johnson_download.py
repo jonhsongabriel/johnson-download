@@ -1741,26 +1741,37 @@ class JohnsonDownload:
         except Exception as e:
             if self.cancel_flag:
                 return None, "Téléchargement annulé."
-            # YouTube « Sign in to confirm you're not a bot » : réessai automatique
-            # avec les cookies du navigateur de l'utilisateur (déjà connecté à YouTube).
             msg = str(e)
-            if "not a bot" in msg or "cookies" in msg.lower():
-                self.log("YouTube demande une vérification : nouvel essai avec "
-                         "les cookies de votre navigateur…")
-                for browser in ("chrome", "edge", "firefox", "brave", "opera"):
-                    retry = dict(opts)
-                    retry.pop("cookiefile", None)
-                    retry["cookiesfrombrowser"] = (browser,)
-                    try:
-                        with yt_dlp.YoutubeDL(retry) as ydl:
-                            info = ydl.extract_info(url, download=True)
-                        self.log(f"✅ Réussi avec les cookies {browser.title()}.")
-                        break
-                    except yt_dlp.utils.DownloadCancelled:
-                        return None, "Téléchargement annulé."
-                    except Exception:
-                        continue
-                else:
+            self.log(f"Essai initial échoué ({msg[:80]}…) : réessais automatiques.")
+            # Stratégies de contournement testées (clients yt-dlp qui passent
+            # l'anti-bot de YouTube sans cookies) puis cookies navigateur.
+            strategies = []
+            if "403" in msg or "forbidden" in msg.lower() or "not a bot" in msg \
+                    or "format is not available" in msg.lower():
+                strategies = [({"extractor_args": {"youtube": {"player_client": ["android_vr"]}}},
+                               "client Android VR"),
+                              ({"extractor_args": {"youtube": {"player_client": ["tv_embedded"]}}},
+                               "client TV"),
+                              ({"extractor_args": {"youtube": {"player_client": ["web_embedded"]}}},
+                               "client Web embarqué")]
+            if "not a bot" in msg or "cookies" in msg.lower() or strategies:
+                strategies += [({"cookiesfrombrowser": (b,)}, f"cookies {b.title()}")
+                               for b in ("chrome", "edge", "firefox", "brave", "opera")]
+            for extra, label in strategies:
+                retry = dict(opts)
+                retry.pop("cookiefile", None)
+                retry.update(extra)
+                try:
+                    with yt_dlp.YoutubeDL(retry) as ydl:
+                        info = ydl.extract_info(url, download=True)
+                    self.log(f"✅ Réussi via {label}.")
+                    break
+                except yt_dlp.utils.DownloadCancelled:
+                    return None, "Téléchargement annulé."
+                except Exception:
+                    continue
+            else:
+                if "not a bot" in msg or "cookies" in msg.lower():
                     return False, (
                         "Téléchargement impossible : YouTube demande une vérification.\n\n"
                         "Solutions :\n"
@@ -1768,7 +1779,6 @@ class JohnsonDownload:
                         "puis réessayez.\n"
                         "2. Ou mettez yt-dlp à jour (la nouvelle version contourne souvent "
                         "ce blocage).")
-            else:
                 return False, f"Téléchargement impossible : {e}"
         title = (info or {}).get("title", "fichier")
         # yt-dlp connaît le chemin final du fichier
