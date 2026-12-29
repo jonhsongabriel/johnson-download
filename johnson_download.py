@@ -1730,7 +1730,35 @@ class JohnsonDownload:
         except Exception as e:
             if self.cancel_flag:
                 return None, "Téléchargement annulé."
-            return False, f"Téléchargement impossible : {e}"
+            # YouTube « Sign in to confirm you're not a bot » : réessai automatique
+            # avec les cookies du navigateur de l'utilisateur (déjà connecté à YouTube).
+            msg = str(e)
+            if "not a bot" in msg or "cookies" in msg.lower():
+                self.log("YouTube demande une vérification : nouvel essai avec "
+                         "les cookies de votre navigateur…")
+                for browser in ("chrome", "edge", "firefox", "brave", "opera"):
+                    retry = dict(opts)
+                    retry.pop("cookiefile", None)
+                    retry["cookiesfrombrowser"] = (browser,)
+                    try:
+                        with yt_dlp.YoutubeDL(retry) as ydl:
+                            info = ydl.extract_info(url, download=True)
+                        self.log(f"✅ Réussi avec les cookies {browser.title()}.")
+                        break
+                    except yt_dlp.utils.DownloadCancelled:
+                        return None, "Téléchargement annulé."
+                    except Exception:
+                        continue
+                else:
+                    return False, (
+                        "Téléchargement impossible : YouTube demande une vérification.\n\n"
+                        "Solutions :\n"
+                        "1. Ouvrez youtube.com dans Chrome et connectez-vous à votre compte, "
+                        "puis réessayez.\n"
+                        "2. Ou mettez yt-dlp à jour (la nouvelle version contourne souvent "
+                        "ce blocage).")
+            else:
+                return False, f"Téléchargement impossible : {e}"
         title = (info or {}).get("title", "fichier")
         # yt-dlp connaît le chemin final du fichier
         try:

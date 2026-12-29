@@ -1,4 +1,4 @@
-// --- À configurer ---------------------------------------------------------
+﻿// --- À configurer ---------------------------------------------------------
 // Lien de votre page de vente (Gumroad, Lemon Squeezy...). Si vide, le bouton
 // « Obtenir Pro » ouvre un e-mail vers vous.
 const PRO_BUY_URL = "";
@@ -21,11 +21,11 @@ const translations = {
     feature3Title:"Reprise et file d'attente",feature3Text:"Un téléchargement interrompu reprend où il s'était arrêté. Ajoutez plusieurs liens à la file.",
     feature4Title:"Historique et export",feature4Text:"Retrouvez tous vos téléchargements, filtrez-les et exportez-les en CSV.",
     feature5Title:"Automation Studio",feature5Text:"Des règles « Quand… alors… » sans programmer : classement par dossier, empreinte SHA-256, notification.",
-    feature6Title:"Sécurité",feature6Text:"Inspection du lien avant téléchargement, réseaux privés refusés, vérification de l'espace disque.",
+    feature6Title:"Sécurité",feature6Text:"Inspection du lien avant téléchargement, réseaux privés refusés, vérification de l'espace disque.",feature7Title:"Mises à jour automatiques",feature7Text:"L'application détecte les nouvelles versions et s'installe en un clic, sans réinstallation.",
     compatibilityNote:"La disponibilité des formats et des plateformes dépend des services sources et de la version de l'application. Respectez les droits d'auteur.",
     pricingEyebrow:"Tarifs",pricingTitle:"Gratuit pour commencer, Pro pour aller plus loin.",pricingText:"Pas d'abonnement : la version Pro s'achète une seule fois.",
     freePlan:"Gratuit",freePrice:"0",freeF1:"Téléchargement de liens et recherche",freeF2:"File d'attente de 3 éléments",freeF3:"1er élément d'une playlist",freeF4:"Historique, thème clair/sombre, automation",freeCta:"Télécharger gratuitement",
-    proPlan:"Pro",proBadge:"Recommandé",proOnce:"Paiement unique",proF1:"Tout ce qui est gratuit",proF2:"File d'attente illimitée",proF3:"Playlists et albums complets, rangés dans leur dossier",proF4:"Clé de licence personnelle, activation hors ligne",proF5:"Vous soutenez le développement",proCta:"Obtenir Pro",
+    proPlan:"Pro",proBadge:"Recommandé",proOnce:"Paiement unique",proF1:"Tout ce qui est gratuit",proF2:"File d'attente illimitée",proF2b:"Vitesse illimitée + 3 téléchargements en parallèle",proF2c:"Qualité jusqu'à la 4K et MP3 320 kbps",proF3:"Playlists et albums complets, rangés dans leur dossier",proF4:"Clé de licence personnelle, activation hors ligne",proF5:"Vous soutenez le développement",proCta:"Obtenir Pro",
     proNote:"Après l'achat, vous recevez une clé à coller dans l'application (bouton « Activer Pro »).",
     aboutEyebrow:"À propos du projet",aboutTitle:"Un projet indépendant, ouvert à tous.",aboutText:"Johnson Download est développé indépendamment. L'application est proposée gratuitement et son code source est publié sur GitHub sous réserve des conditions de sa licence.",aboutText2:"Les retours, suggestions et contributions aident à améliorer les prochaines versions.",
     supportEyebrow:"Soutenir le développement",supportTitle:"Vous aimez Johnson Download ?",supportText:"Votre soutien aide à consacrer du temps à la maintenance, aux corrections et aux nouvelles fonctionnalités. Les dons sont facultatifs : l'application reste gratuite.",reportIssue:"Signaler un problème",
@@ -51,11 +51,11 @@ const translations = {
     feature3Title:"Resume and queue",feature3Text:"An interrupted download picks up where it stopped. Add several links to the queue.",
     feature4Title:"History and export",feature4Text:"Find all your downloads, filter them and export to CSV.",
     feature5Title:"Automation Studio",feature5Text:"\"When… then…\" rules with no coding: sort into folders, SHA-256 checksum, notifications.",
-    feature6Title:"Safety",feature6Text:"Link inspection before downloading, private networks refused, disk space check.",
+    feature6Title:"Safety",feature6Text:"Link inspection before downloading, private networks refused, disk space check.",feature7Title:"Automatic updates",feature7Text:"The app detects new versions and updates itself in one click, no reinstalling.",
     compatibilityNote:"Available formats and platforms depend on source services and the application version. Respect copyright.",
     pricingEyebrow:"Pricing",pricingTitle:"Free to start, Pro to go further.",pricingText:"No subscription: Pro is a one-time purchase.",
     freePlan:"Free",freePrice:"0",freeF1:"Link downloads and search",freeF2:"Queue of 3 items",freeF3:"1st item of a playlist",freeF4:"History, light/dark theme, automation",freeCta:"Download for free",
-    proPlan:"Pro",proBadge:"Recommended",proOnce:"One-time payment",proF1:"Everything in Free",proF2:"Unlimited queue",proF3:"Full playlists and albums, saved in their own folder",proF4:"Personal license key, offline activation",proF5:"You support development",proCta:"Get Pro",
+    proPlan:"Pro",proBadge:"Recommended",proOnce:"One-time payment",proF1:"Everything in Free",proF2:"Unlimited queue",proF2b:"Unlimited speed + 3 parallel downloads",proF2c:"Up to 4K and 320 kbps MP3",proF3:"Full playlists and albums, saved in their own folder",proF4:"Personal license key, offline activation",proF5:"You support development",proCta:"Get Pro",
     proNote:"After purchase you receive a key to paste in the app (\"Activate Pro\" button).",
     aboutEyebrow:"About the project",aboutTitle:"An independent project, open to everyone.",aboutText:"Johnson Download is independently developed. The application is offered for free and its source code is published on GitHub, subject to the terms of its license.",aboutText2:"Feedback, suggestions and contributions help improve future releases.",
     supportEyebrow:"Support development",supportTitle:"Enjoying Johnson Download?",supportText:"Your support helps dedicate time to maintenance, bug fixes and new features. Donations are optional: the application remains free.",reportIssue:"Report an issue",
