@@ -1347,9 +1347,15 @@ class JohnsonDownload:
         threading.Thread(target=_load_preview, daemon=True).start()
 
     def _download_index(self, index):
-        if self.busy or index >= len(self.all_results):
+        if index >= len(self.all_results):
             return
         item = self.all_results[index]
+        if self.busy or self.active_downloads:
+            # Téléchargement en cours : mise en file au lieu de refuser.
+            self.add_to_queue(item["url"], self.search_format_var.get(),
+                              item.get("title", ""))
+            self.set_status("Ajouté à la file d'attente ✔", GREEN)
+            return
         self._start(item["url"], self.search_format_var.get())
 
     def _queue_index(self, index):
@@ -1420,10 +1426,9 @@ class JohnsonDownload:
         self.root.after(0, _do)
 
     def set_busy(self, busy):
+        # Les boutons restent actifs : les nouveaux liens partent en file d'attente
+        # au lieu d'être refusés. Seul le bouton Annuler suit l'état.
         self.busy = busy
-        state = "disabled" if busy else "normal"
-        for b in self.action_buttons:
-            b.config(state=state)
         self.cancel_btn.config(state="normal" if busy else "disabled")
 
     def _on_focus(self, event):
@@ -1630,11 +1635,17 @@ class JohnsonDownload:
 
     # ----------------------------------------------------------- Téléchargement
     def start_link_download(self):
-        if self.busy:
-            return
         url = normalize_url(self.url_entry.get())
         if not url:
             messagebox.showwarning(APP_NAME, "Collez d'abord un lien.")
+            return
+        if self.busy or self.active_downloads:
+            # Un téléchargement est en cours : on ajoute à la file au lieu de refuser.
+            self.add_to_queue(url, self.format_var.get(), "")
+            messagebox.showinfo(
+                APP_NAME,
+                "Téléchargement en cours : votre lien a été ajouté à la file "
+                "d'attente. Il démarre dès qu'une place se libère.")
             return
         self._start(url, self.format_var.get())
 
