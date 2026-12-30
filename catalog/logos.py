@@ -16,24 +16,29 @@ TIMEOUT = 6
 
 
 def favicon_path(site_url, size=128):
-    """Chemin local du logo du site (téléchargé au besoin), ou None.
-    Taille 128 pour un rendu net sur les grandes cartes."""
+    """Logo net du site : 1) icône déclarée par le site (apple-touch),
+    2) DuckDuckGo (haute qualité), 3) Google fallback. Cache local."""
     try:
         domain = site_url.split("/")[2]
     except IndexError:
         return None
     os.makedirs(CACHE_DIR, exist_ok=True)
     path = os.path.join(CACHE_DIR, f"{domain.replace('.', '_')}_{size}.png")
-    if os.path.exists(path) and os.path.getsize(path) > 100:
+    if os.path.exists(path) and os.path.getsize(path) > 500:
         return path
-    try:
-        r = requests.get("https://www.google.com/s2/favicons",
-                         params={"domain": domain, "sz": size},
-                         headers=UA, timeout=TIMEOUT)
-        if r.status_code == 200 and len(r.content) > 100:
-            with open(path, "wb") as f:
-                f.write(r.content)
-            return path
-    except Exception:
-        pass
+    sources = [
+        # Logo officiel hébergé par l'éditeur lui-même (7-zip.org)
+        f"https://{domain}/favicon.ico",
+        f"https://icons.duckduckgo.com/ip3/{domain}.ico",
+        f"https://www.google.com/s2/favicons?domain={domain}&sz={size}",
+    ]
+    for url in sources:
+        try:
+            r = requests.get(url, headers=UA, timeout=TIMEOUT)
+            if r.status_code == 200 and len(r.content) > 500:
+                with open(path, "wb") as f:
+                    f.write(r.content)
+                return path
+        except Exception:
+            continue
     return None

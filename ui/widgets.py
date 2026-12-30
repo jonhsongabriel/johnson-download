@@ -5,6 +5,7 @@ Petits composants réutilisables, aux couleurs de la maquette :
 stat-card, carte logiciel, pill, toast, barre de recherche.
 """
 import tkinter as tk
+from tkinter import ttk
 from ui import theme3 as T
 
 
@@ -12,6 +13,35 @@ def card(parent, bg=T.WHITE, **kw):
     f = tk.Frame(parent, bg=bg, highlightbackground=T.LINE,
                  highlightthickness=1, **kw)
     return f
+
+
+def scrollable(parent, bg):
+    """Zone défilante (molette + barre) : le contenu ne reste jamais coupé,
+    la pagination est toujours atteignable."""
+    outer = tk.Frame(parent, bg=bg)
+    canvas = tk.Canvas(outer, bg=bg, highlightthickness=0, bd=0)
+    sb = ttk.Scrollbar(outer, orient="vertical", command=canvas.yview)
+    inner = tk.Frame(canvas, bg=bg)
+    inner.bind("<Configure>", lambda e: canvas.configure(
+        scrollregion=canvas.bbox("all")))
+    win = canvas.create_window((0, 0), window=inner, anchor="nw")
+    canvas.configure(yscrollcommand=sb.set)
+    canvas.pack(side="left", fill="both", expand=True)
+    sb.pack(side="right", fill="y")
+
+    def _resize(e):
+        canvas.itemconfigure(win, width=e.width)
+    canvas.bind("<Configure>", _resize)
+
+    def _wheel(e):
+        try:
+            canvas.yview_scroll(-1 * (e.delta // 120), "units")
+        except tk.TclError:
+            pass
+    # molette sur la zone et ses enfants
+    for w in (outer, canvas, inner):
+        w.bind_all("<MouseWheel>", _wheel, add="+")
+    return outer, inner
 
 
 def pill(parent, text, bg=T.SKY, fg=T.BLUE):

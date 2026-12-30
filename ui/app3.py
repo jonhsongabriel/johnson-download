@@ -16,7 +16,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from ui import theme3 as T
-from ui.widgets import card, pill, software_card, stat, toast
+from ui.widgets import card, pill, software_card, stat, toast, scrollable
 from catalog import official, packs as packs_mod, guides
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -149,9 +149,10 @@ class App3:
                                      font=(T.FONT, 9), anchor="w")
         self.results_info.pack(fill="x", padx=30, pady=(10, 4))
 
-        # Zone de résultats (cartes avec miniatures, comme v2.x)
-        self.cards_frame = tk.Frame(page, bg=T.BG)
-        self.cards_frame.pack(fill="both", expand=True, padx=30)
+        # Zone de résultats (cartes avec miniatures, comme v2.x) — défilante
+        r_outer, r_inner = scrollable(page, T.BG)
+        r_outer.pack(fill="both", expand=True, padx=30)
+        self.cards_frame = r_inner
 
         # Pagination
         self.pages_frame = tk.Frame(page, bg=T.BG)
@@ -805,10 +806,11 @@ class App3:
         self._catalog_search_vars = getattr(self, "_catalog_search_vars", {})
         self._catalog_search_vars[page] = var
         se = tk.Entry(row, textvariable=var, bg=T.WHITE, fg=T.INK,
-                      relief="flat", font=(T.FONT, 10), highlightthickness=1,
-                      highlightbackground=T.LINE, highlightcolor=T.BLUE)
-        se.pack(side="left", fill="x", expand=True, ipady=8)
+                      relief="flat", font=(T.FONT, 11), insertbackground=T.INK)
+        se.pack(side="left", fill="x", expand=True, ipady=9, padx=(0, 10))
         se.insert(0, "")
+        self._add_placeholder(se, "Rechercher un logiciel (ex : python, vidéo, "
+                                  "archive…)")
         var.trace_add("write", lambda *a: self._refresh_catalog(page))
 
         self._catalog_grid = getattr(self, "_catalog_grid", {})
@@ -873,14 +875,33 @@ class App3:
         except RuntimeError:
             pass  # application fermée pendant le chargement : ignoré
 
+    def _add_placeholder(self, entry, text):
+        """Placeholder grisé qui disparaît au clic (champs de recherche)."""
+        self._placeholder_text = text   # ignoré par les recherches
+        def on_focus_in(e):
+            if entry.get() == text:
+                entry.delete(0, "end")
+                entry.config(fg=T.INK)
+        def on_focus_out(e):
+            if not entry.get():
+                entry.insert(0, text)
+                entry.config(fg=T.MUTED)
+        entry.insert(0, text)
+        entry.config(fg=T.MUTED)
+        entry.bind("<FocusIn>", on_focus_in)
+        entry.bind("<FocusOut>", on_focus_out)
+
     def _refresh_catalog(self, page):
         var = self._catalog_search_vars.get(page)
         grid = self._catalog_grid.get(page)
         if not var or not grid:
             return
+        q = var.get()
+        if q == getattr(self, "_placeholder_text", None):
+            q = ""   # le placeholder n'est pas une recherche
         for w in grid.winfo_children():
             w.destroy()
-        self._fill_catalog_grid(grid, official.search(var.get()))
+        self._fill_catalog_grid(grid, official.search(q))
 
     def page_student(self, page):
         self._header(page, "Espace étudiant",
@@ -1354,8 +1375,10 @@ class App3:
         self.search_info2 = tk.Label(parent, text="", bg=T.BG, fg=T.MUTED,
                                      font=(T.FONT, 9), anchor="w")
         self.search_info2.pack(fill="x", pady=(8, 4))
-        self.cards2 = tk.Frame(parent, bg=T.BG)
-        self.cards2.pack(fill="both", expand=True)
+        # zone défilante : les résultats et la pagination sont toujours accessibles
+        souter, sin = scrollable(parent, T.BG)
+        souter.pack(fill="both", expand=True)
+        self.cards2 = sin
         self.pages2 = tk.Frame(parent, bg=T.BG)
         self.pages2.pack(fill="x", pady=(8, 0))
         self._media_results2 = []
