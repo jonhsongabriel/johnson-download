@@ -402,11 +402,11 @@ class App3:
 
         # --- 2. Progression
         self.dl_progress = tk.DoubleVar(value=0)
-        bar = tk.Scale(box, from_=0, to=100, orient="horizontal",
-                       variable=self.dl_progress, showvalue=False,
-                       bg=T.WHITE, fg=T.MUTED, troughcolor=T.SKY,
-                       highlightthickness=0, state="disabled")
-        bar.pack(fill="x", padx=16, pady=(8, 0))
+        bar_frame = tk.Frame(box, bg=T.WHITE)
+        bar_frame.pack(fill="x", padx=16, pady=(8, 0))
+        self.dl_bar = ttk.Progressbar(bar_frame, mode="determinate", maximum=100,
+                                      variable=self.dl_progress)
+        self.dl_bar.pack(fill="x", ipady=6)
 
         self.dl_status = tk.Label(box, text="Prêt. Aucun téléchargement en cours.",
                                   bg=T.WHITE, fg=T.MUTED, font=(T.FONT, 9),
@@ -418,7 +418,7 @@ class App3:
                  font=(T.FONT, 11, "bold"), anchor="w").pack(
             fill="x", padx=16, pady=(6, 2))
         self.queue_list = tk.Listbox(box, bg=T.SKY, fg=T.INK, relief="flat",
-                                     font=(T.FONT, 9), height=4,
+                                     font=(T.FONT, 9), height=3,
                                      highlightthickness=0)
         self.queue_list.pack(fill="x", padx=16, pady=(0, 8))
         self.dl_queue = []
@@ -431,20 +431,20 @@ class App3:
         # Filtre de l'historique (comme v2.x)
         hrow = tk.Frame(box, bg=T.WHITE)
         hrow.pack(fill="x", padx=16)
+        tk.Label(hrow, text="🔍 Filtrer :", bg=T.WHITE, fg=T.MUTED,
+                 font=(T.FONT, 9)).pack(side="left")
         self.hist_search_var = tk.StringVar()
         he = tk.Entry(hrow, textvariable=self.hist_search_var, bg=T.SKY,
                       fg=T.INK, relief="flat", font=(T.FONT, 9))
-        he.pack(side="left", fill="x", expand=True, ipady=6)
+        he.pack(side="left", fill="x", expand=True, ipady=6, padx=(6, 0))
         he.insert(0, "")
         self.hist_search_var.trace_add("write", lambda *a: self._refresh_history())
-        tk.Label(hrow, text="🔍 Filtrer :", bg=T.WHITE, fg=T.MUTED,
-                 font=(T.FONT, 9)).pack(side="left", padx=(8, 0))
 
         cols = ("title", "fmt", "url")
         table = tk.Frame(box, bg=T.WHITE)
         table.pack(fill="x", padx=16, pady=(6, 4))
         self.hist_tree = ttk.Treeview(table, columns=cols, show="headings",
-                                      selectmode="browse", height=5)
+                                      selectmode="browse", height=4)
         self.hist_tree.heading("title", text="Fichier")
         self.hist_tree.heading("fmt", text="Format")
         self.hist_tree.heading("url", text="Lien source")
@@ -475,10 +475,88 @@ class App3:
                   font=(T.FONT, 9), padx=10, pady=5).pack(side="right",
                                                           padx=(6, 0))
 
+        # --- 5. Automation Studio (règles v2.x, CDC §6)
+        tk.Label(box, text="⚙️  Automation Studio — règles « Quand… alors… »",
+                 bg=T.WHITE, fg="#102c4a", font=(T.FONT, 11, "bold"),
+                 anchor="w").pack(fill="x", padx=16, pady=(6, 2))
+        acols = ("name", "desc", "state")
+        atable = tk.Frame(box, bg=T.WHITE)
+        atable.pack(fill="x", padx=16, pady=(4, 4))
+        self.auto_tree = ttk.Treeview(atable, columns=acols, show="headings",
+                                      selectmode="browse", height=3)
+        self.auto_tree.heading("name", text="Règle")
+        self.auto_tree.heading("desc", text="Action")
+        self.auto_tree.heading("state", text="État")
+        self.auto_tree.column("name", width=200, anchor="w")
+        self.auto_tree.column("desc", width=300, anchor="w")
+        self.auto_tree.column("state", width=110, anchor="center")
+        asb = ttk.Scrollbar(atable, orient="vertical",
+                            command=self.auto_tree.yview)
+        self.auto_tree.configure(yscrollcommand=asb.set)
+        self.auto_tree.pack(side="left", fill="x", expand=True)
+        asb.pack(side="right", fill="y")
+        arow = tk.Frame(box, bg=T.WHITE)
+        arow.pack(fill="x", padx=16, pady=(2, 14))
+        tk.Button(arow, text="▶️ / ⏸ Basculer", command=self._toggle_rule3,
+                  bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9, "bold"), padx=10, pady=5).pack(side="right")
+        tk.Button(arow, text="↺ Réinitialiser", command=self._reset_rules3,
+                  bg=T.SKY, fg=T.NAVY, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9), padx=10, pady=5).pack(side="right",
+                                                          padx=(6, 0))
+        self._refresh_automation3()
+
         self.cancel_flag = False
         self._dl_running = False
 
-    # --- actions historique (réutilisent storage/db v2.x)
+    # --- Automation Studio (réutilise automation/rules v2.x)
+    def _refresh_automation3(self):
+        if not hasattr(self, "auto_tree"):
+            return
+        self.auto_tree.delete(*self.auto_tree.get_children())
+        try:
+            from automation import rules as auto_rules
+            rules_list = auto_rules.load_rules()
+        except Exception:
+            return
+        DESC = {"move_to_category": "Classe dans Vidéos/Musique/Images…",
+                "compute_sha256": "Calcule l'empreinte SHA-256",
+                "notify": "Notification Windows",
+                "write_log": "Écrit dans le journal"}
+        for i, r in enumerate(rules_list):
+            acts = ", ".join(DESC.get(a["type"], a["type"])
+                             for a in r.get("actions", []))
+            conds = ""
+            for c in r.get("conditions", []):
+                if c.get("type") == "file_type_is":
+                    conds = f" si {c.get('value')}"
+            self.auto_tree.insert("", "end", iid=str(i),
+                                  values=(r["name"], acts + conds,
+                                          "▶️ Active" if r.get("enabled")
+                                          else "⏸ Désactivée"))
+
+    def _toggle_rule3(self):
+        sel = self.auto_tree.selection()
+        if not sel:
+            messagebox.showinfo(APP_NAME3, "Sélectionnez d'abord une règle.")
+            return
+        try:
+            from automation import rules as auto_rules
+            rules_list = auto_rules.load_rules()
+            r = rules_list[int(sel[0])]
+            r["enabled"] = not r.get("enabled", True)
+            auto_rules.save_rules(rules_list)
+            self._refresh_automation3()
+        except Exception as e:
+            messagebox.showerror(APP_NAME3, f"Impossible de basculer : {e}")
+
+    def _reset_rules3(self):
+        try:
+            from automation import rules as auto_rules
+            auto_rules.save_rules(auto_rules.DEFAULT_RULES)
+            self._refresh_automation3()
+        except Exception as e:
+            messagebox.showerror(APP_NAME3, f"Réinitialisation impossible : {e}")
     def _history_items(self):
         rows = self._load_history()
         q = (self.hist_search_var.get() or "").lower() if hasattr(self, "hist_search_var") else ""
