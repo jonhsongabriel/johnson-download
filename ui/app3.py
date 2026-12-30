@@ -123,10 +123,12 @@ class App3:
             fill="x", padx=30, pady=(4, 8))
         grid = tk.Frame(page, bg=T.BG)
         grid.pack(fill="x", padx=30)
-        for s in official.ALL[:4]:
+        # cartes populaires : 3 par rangée pour rester lisibles
+        for i, s in enumerate(official.ALL[:3]):
             c = software_card(grid, s, self._download_software,
                               self._open_guide, self._open_site)
-            c.pack(side="left", anchor="n", padx=(0, 12), fill="x", expand=True)
+            c.grid(row=0, column=i, padx=(0, 12), sticky="new")
+        grid.columnconfigure(tuple(range(3)), weight=1, uniform="pop")
 
     def _global_search(self):
         q = self.search_var.get()
@@ -141,92 +143,226 @@ class App3:
     # ------------------------------------------------------- Téléchargements
     def page_downloads(self, page):
         self._header(page, "Téléchargements",
-                     "Médias, fichiers et logiciels — file d'attente et progression.",
-                     ("＋ Nouveau lien", self._ask_new_download))
+                     "Vidéos, musique, fichiers et logiciels — toutes les "
+                     "fonctions de Johnson Download.")
+
         box = card(page)
         box.pack(fill="both", expand=True, padx=30, pady=(6, 30))
-        tk.Label(box, text="⇩  Moteur de téléchargement",
-                 bg=T.WHITE, fg="#102c4a",
-                 font=(T.FONT, 12, "bold"), anchor="w").pack(
-            fill="x", padx=16, pady=(14, 2))
-        tk.Label(box,
-                 text="L'onglet Téléchargements réutilise le moteur complet de\n"
-                      "Johnson Download (yt-dlp : vidéos, MP3, playlists, liens\n"
-                      "directs, reprise, sécurité anti-SSRF).\n\n"
-                      "Collez un lien, choisissez le format, lancez — la file\n"
-                      "d'attente, l'historique et les règles d'automation restent\n"
-                      "identiques à la version 2.x.",
-                 bg=T.WHITE, fg=T.MUTED, font=(T.FONT, 10), justify="left",
-                 anchor="w").pack(fill="x", padx=16, pady=8)
 
-        # Champ lien + bouton (téléchargement direct par le moteur existant)
-        row = tk.Frame(box, bg=T.WHITE)
-        row.pack(fill="x", padx=16, pady=(4, 16))
-        self.dl_url = tk.Entry(row, bg=T.SKY, fg=T.INK, relief="flat",
+        # --- 1. Lien + choix du format (comme la v2.x)
+        tk.Label(box, text="⇩  Nouveau téléchargement", bg=T.WHITE,
+                 fg="#102c4a", font=(T.FONT, 12, "bold"),
+                 anchor="w").pack(fill="x", padx=16, pady=(14, 6))
+        self.dl_url = tk.Entry(box, bg=T.SKY, fg=T.INK, relief="flat",
                                font=(T.FONT, 10))
-        self.dl_url.pack(side="left", fill="x", expand=True, ipady=8)
-        self.dl_url.insert(0, "https:// …")
+        self.dl_url.pack(fill="x", padx=16, ipady=8)
+        self.dl_url.insert(0, "Collez un lien ici (vidéo, musique, fichier…)")
         self.dl_url.bind("<FocusIn>", self._clear_url_placeholder)
-        tk.Button(row, text="Télécharger", command=self._download_from_entry,
-                  bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
-                  font=(T.FONT, 10, "bold"), padx=16, pady=8).pack(
-            side="left", padx=(10, 0))
 
-        self.dl_status = tk.Label(box, text="", bg=T.WHITE, fg=T.MUTED,
-                                  font=(T.FONT, 9), anchor="w", wraplength=600,
-                                  justify="left")
-        self.dl_status.pack(fill="x", padx=16, pady=(0, 14))
+        frow = tk.Frame(box, bg=T.WHITE)
+        frow.pack(fill="x", padx=16, pady=(8, 0))
+        tk.Label(frow, text="Format :", bg=T.WHITE, fg=T.MUTED,
+                 font=(T.FONT, 9)).pack(side="left")
+        self.dl_fmt = tk.StringVar(value="Vidéo (meilleure qualité)")
+        for label in ("Vidéo (meilleure qualité)", "Vidéo 1080p", "Vidéo 720p",
+                      "MP3 (audio seulement)", "Automatique"):
+            tk.Radiobutton(frow, text=label, variable=self.dl_fmt, value=label,
+                           bg=T.WHITE, fg=T.INK, font=(T.FONT, 9),
+                           selectcolor=T.SKY, activebackground=T.WHITE,
+                           cursor="hand2").pack(side="left", padx=(10, 0))
+
+        brow = tk.Frame(box, bg=T.WHITE)
+        brow.pack(fill="x", padx=16, pady=(8, 0))
+        tk.Button(brow, text="⬇ Télécharger", command=self._download_from_entry,
+                  bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 10, "bold"), padx=16, pady=8).pack(side="left")
+        tk.Button(brow, text="Ajouter à la file", command=self._queue_from_entry,
+                  bg=T.SKY, fg=T.NAVY, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 10, "bold"), padx=14, pady=8).pack(
+            side="left", padx=(8, 0))
+        self.cancel_btn = tk.Button(brow, text="✖ Annuler",
+                                    command=self._cancel_download,
+                                    bg="#fdecea", fg=T.RED, relief="flat",
+                                    bd=0, cursor="hand2", font=(T.FONT, 10),
+                                    padx=14, pady=8, state="disabled")
+        self.cancel_btn.pack(side="left", padx=(8, 0))
+
+        # --- 2. Progression
+        self.dl_progress = tk.DoubleVar(value=0)
+        bar = tk.Scale(box, from_=0, to=100, orient="horizontal",
+                       variable=self.dl_progress, showvalue=False,
+                       bg=T.WHITE, fg=T.MUTED, troughcolor=T.SKY,
+                       highlightthickness=0, length=560, state="disabled")
+        bar.pack(fill="x", padx=16, pady=(8, 0))
+
+        self.dl_status = tk.Label(box, text="Prêt. Aucun téléchargement en cours.",
+                                  bg=T.WHITE, fg=T.MUTED, font=(T.FONT, 9),
+                                  anchor="w", wraplength=620, justify="left")
+        self.dl_status.pack(fill="x", padx=16, pady=(0, 8))
+
+        # --- 3. File d'attente
+        tk.Label(box, text="📋  File d'attente", bg=T.WHITE, fg="#102c4a",
+                 font=(T.FONT, 11, "bold"), anchor="w").pack(
+            fill="x", padx=16, pady=(6, 2))
+        self.queue_list = tk.Listbox(box, bg=T.SKY, fg=T.INK, relief="flat",
+                                     font=(T.FONT, 9), height=4,
+                                     highlightthickness=0)
+        self.queue_list.pack(fill="x", padx=16, pady=(0, 8))
+        self.dl_queue = []
+
+        # --- 4. Derniers téléchargements (historique)
+        tk.Label(box, text="🕘  Derniers téléchargements", bg=T.WHITE,
+                 fg="#102c4a", font=(T.FONT, 11, "bold"),
+                 anchor="w").pack(fill="x", padx=16, pady=(4, 2))
+        self.hist_list = tk.Listbox(box, bg=T.WHITE, fg=T.INK, relief="flat",
+                                    font=(T.FONT, 9), height=5,
+                                    highlightthickness=1,
+                                    highlightbackground=T.LINE)
+        self.hist_list.pack(fill="both", expand=True, padx=16, pady=(0, 14))
+        self._refresh_history()
+
+        self.cancel_flag = False
+        self._dl_running = False
 
     def _clear_url_placeholder(self, event):
-        if self.dl_url.get().startswith("https:// …"):
+        if self.dl_url.get().startswith("Collez un lien"):
             self.dl_url.delete(0, "end")
 
-    def _download_from_entry(self):
+    def _fmt_code(self):
+        """Convertit le libellé du bouton radio en format du moteur 2.x."""
+        try:
+            from johnson_download import (FMT_BEST, FMT_1080, FMT_720,
+                                          FMT_MP3, FMT_AUTO)
+        except Exception:
+            return "best"
+        return {"Vidéo (meilleure qualité)": FMT_BEST,
+                "Vidéo 1080p": FMT_1080,
+                "Vidéo 720p": FMT_720,
+                "MP3 (audio seulement)": FMT_MP3,
+                "Automatique": FMT_AUTO}.get(self.dl_fmt.get(), FMT_BEST)
+
+    def _validate_current_url(self):
         url = self.dl_url.get().strip()
         if not url.startswith("http"):
             self.dl_status.config(text="⚠ Collez un lien valide (http/https).",
                                   fg=T.RED)
-            return
+            return None
         if HAS_MODULES:
             try:
-                url = validate_url(url)   # sécurité anti-SSRF du projet
+                url = validate_url(url)
             except Exception as e:
                 self.dl_status.config(text=f"⚠ Lien refusé : {e}", fg=T.RED)
-                return
-        self.dl_status.config(
-            text="Téléchargement lancé via le moteur Johnson Download…\n"
-                 "Voir la fenêtre classique pour la progression détaillée.",
-            fg=T.GREEN)
-        threading.Thread(target=self._dl_worker, args=(url,),
+                return None
+        return url
+
+    def _queue_from_entry(self):
+        url = self._validate_current_url()
+        if not url:
+            return
+        self.dl_queue.append((url, self._fmt_code()))
+        self.queue_list.insert("end", f"{len(self.dl_queue)}. {url[:80]}")
+        self.dl_status.config(text=f"Ajouté à la file ({len(self.dl_queue)} en "
+                                   "attente). Le démarrage est automatique.",
+                              fg=T.GREEN)
+        self._pump_queue()
+
+    def _pump_queue(self):
+        if self._dl_running or not self.dl_queue:
+            return
+        url, fmt = self.dl_queue.pop(0)
+        self.queue_list.delete(0)
+        self._start_download(url, fmt)
+
+    def _download_from_entry(self):
+        url = self._validate_current_url()
+        if not url:
+            return
+        if self._dl_running:
+            self._queue_from_entry()
+            return
+        self._start_download(url, self._fmt_code())
+
+    def _start_download(self, url, fmt):
+        self.cancel_flag = False
+        self._dl_running = True
+        self.cancel_btn.config(state="normal")
+        self.dl_progress.set(0)
+        self.dl_status.config(text="Démarrage du téléchargement…", fg=T.BLUE)
+        threading.Thread(target=self._dl_worker, args=(url, fmt),
                          daemon=True).start()
 
-    def _dl_worker(self, url):
+    def _cancel_download(self):
+        self.cancel_flag = True
+        self.dl_status.config(text="Annulation…", fg=T.AMBER)
+
+    def _dl_worker(self, url, fmt):
         try:
-            from johnson_download import (FMT_BEST, build_ytdlp_opts,
-                                          find_ffmpeg)
+            from johnson_download import build_ytdlp_opts, find_ffmpeg
             import yt_dlp
             ffmpeg = find_ffmpeg()
 
             def hook(d):
+                if self.cancel_flag:
+                    raise yt_dlp.utils.DownloadCancelled()
                 if d["status"] == "downloading":
                     total = d.get("total_bytes") or d.get(
                         "total_bytes_estimate") or 0
                     done = d.get("downloaded_bytes", 0)
+                    speed = (d.get("_speed_str") or "").strip()
                     if total:
                         pct = done / total * 100
-                        self.shell.after(0, lambda p=pct: self.dl_status.config(
-                            text=f"Téléchargement… {p:.0f} %", fg=T.BLUE))
+                        self.shell.after(0, lambda: (
+                            self.dl_progress.set(pct),
+                            self.dl_status.config(
+                                text=f"Téléchargement… {done/1e6:.1f} / "
+                                     f"{total/1e6:.1f} Mo  {speed}",
+                                fg=T.BLUE)))
 
-            opts = build_ytdlp_opts(FMT_BEST, self.download_dir, ffmpeg, hook,
+            opts = build_ytdlp_opts(fmt, self.download_dir, ffmpeg, hook,
                                     pro=True, url=url)
             with yt_dlp.YoutubeDL(opts) as ydl:
                 info = ydl.extract_info(url, download=True)
             title = (info or {}).get("title", "fichier")
-            self.shell.after(0, lambda: self.dl_status.config(
-                text=f"✅ Téléchargé : {title}", fg=T.GREEN))
+            final = (info or {}).get("requested_downloads") or []
+            path = final[0].get("filepath", "") if final else ""
+
+            def _ok():
+                self._record_history(title, url, fmt)
+                self.dl_progress.set(100)
+                self.dl_status.config(text=f"✅ Téléchargé : {title}",
+                                      fg=T.GREEN)
+                self._dl_running = False
+                self.cancel_btn.config(state="disabled")
+                self._pump_queue()
+            self.shell.after(0, _ok)
+        except yt_dlp.utils.DownloadCancelled:
+            self.shell.after(0, lambda: self._dl_failed("Téléchargement annulé."))
         except Exception as e:
-            self.shell.after(0, lambda: self.dl_status.config(
-                text=f"⚠ Erreur : {e}", fg=T.RED))
+            self.shell.after(0, lambda: self._dl_failed(str(e)))
+
+    def _dl_failed(self, msg):
+        self.dl_status.config(text=f"⚠ {msg}", fg=T.RED)
+        self._dl_running = False
+        self.cancel_btn.config(state="disabled")
+        self.dl_progress.set(0)
+        self._pump_queue()
+
+    def _record_history(self, title, url, fmt):
+        try:
+            from storage import db as store
+            if hasattr(store, "add_history"):
+                store.add_history(title, url, fmt)
+        except Exception:
+            pass
+        self._refresh_history()
+
+    def _refresh_history(self):
+        if not hasattr(self, "hist_list"):
+            return
+        self.hist_list.delete(0, "end")
+        for row in self._load_history()[:20]:
+            title = (row[0] if row else "")[:70]
+            self.hist_list.insert("end", title)
 
     def _ask_new_download(self):
         self.shell.show_page("Téléchargements")
@@ -262,11 +398,46 @@ class App3:
         return grid
 
     def _fill_catalog_grid(self, grid, items):
-        for s in items:
-            c = software_card(grid, s, self._download_software,
-                              self._open_guide, self._open_site)
-            c.pack(side="left", anchor="n", padx=(0, 12), pady=(0, 12),
-                   fill="x", expand=True)
+        """Grille 3 colonnes ; chaque carte reçoit le logo réel du site
+        officiel (chargé en arrière-plan, icône texte en attendant)."""
+        cols = 3
+        for i, s in enumerate(items):
+            r, c = divmod(i, cols)
+            card_w = software_card(grid, s, self._download_software,
+                                   self._open_guide, self._open_site)
+            card_w.grid(row=r, column=c, padx=(0, 12), pady=(0, 12),
+                        sticky="new")
+        for c in range(cols):
+            grid.columnconfigure(c, weight=1, uniform="cat")
+        # Logos réels en arrière-plan (ne bloque jamais l'affichage)
+        threading.Thread(target=self._load_logos, args=(grid, items),
+                         daemon=True).start()
+
+    def _load_logos(self, grid, items):
+        """Télécharge les favicons officiels puis met à jour chaque carte."""
+        try:
+            from catalog import logos
+        except Exception:
+            return
+        for i, s in enumerate(items):
+            path = logos.favicon_path(s.site)
+            if path:
+                def _apply(g=grid, idx=i, p=path):
+                    try:
+                        if not g.winfo_exists():
+                            return
+                        kids = [w for w in g.winfo_children()]
+                        if idx < len(kids):
+                            kids[idx].destroy()
+                            r, c = divmod(idx, 3)
+                            software_card(g, items[idx], self._download_software,
+                                          self._open_guide, self._open_site,
+                                          logo_path=p).grid(
+                                row=r, column=c, padx=(0, 12), pady=(0, 12),
+                                sticky="new")
+                    except tk.TclError:
+                        pass
+                self.shell.after(0, _apply)
 
     def _refresh_catalog(self, page):
         var = self._catalog_search_vars.get(page)

@@ -35,16 +35,28 @@ def stat(parent, icon, value, label):
     return c
 
 
-def software_card(parent, software, on_download, on_guide, on_site=None):
-    """Carte logiciel conforme à la maquette : icône, nom, tag, description,
-    méta (source officielle), boutons Télécharger / Guide."""
+def software_card(parent, software, on_download, on_guide, on_site=None,
+                  logo_path=None):
+    """Carte logiciel conforme à la maquette : logo réel (ou icône texte si
+    indisponible), nom, tag, description, méta, boutons Télécharger / Guide."""
     c = card(parent)
     c.configure(cursor="hand2")
 
     top = tk.Frame(c, bg=T.WHITE)
     top.pack(fill="x", padx=14, pady=(12, 4))
-    ic = tk.Label(top, text=software.icon, bg=T.SKY, fg=T.NAVY,
-                  font=(T.FONT, 13), width=3, height=2)
+    ic = tk.Label(top, bg=T.SKY, width=3)
+    logo_img = None
+    if logo_path:
+        try:
+            from PIL import Image, ImageTk
+            img = Image.open(logo_path).resize((28, 28), Image.LANCZOS)
+            logo_img = ImageTk.PhotoImage(img)
+            ic.config(image=logo_img)
+        except Exception:
+            logo_img = None
+    if logo_img is None:
+        ic.config(text=software.icon, fg=T.NAVY, font=(T.FONT, 13))
+    ic.image = logo_img          # évite le garbage collector
     ic.pack(side="left")
     box = tk.Frame(top, bg=T.WHITE)
     box.pack(side="left", padx=(10, 0), fill="x", expand=True)
