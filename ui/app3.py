@@ -13,7 +13,7 @@ import sys
 import threading
 import webbrowser
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, messagebox, ttk
 
 from ui import theme3 as T
 from ui.widgets import card, pill, software_card, stat, toast
@@ -37,6 +37,7 @@ except ImportError:
 
 DEFAULT_DIR = os.path.join(os.path.expanduser("~"), "Downloads",
                            "Johnson Download")
+APP_NAME3 = "Johnson Download 3.0"
 
 
 class App3:
@@ -404,7 +405,7 @@ class App3:
         bar = tk.Scale(box, from_=0, to=100, orient="horizontal",
                        variable=self.dl_progress, showvalue=False,
                        bg=T.WHITE, fg=T.MUTED, troughcolor=T.SKY,
-                       highlightthickness=0, length=560, state="disabled")
+                       highlightthickness=0, state="disabled")
         bar.pack(fill="x", padx=16, pady=(8, 0))
 
         self.dl_status = tk.Label(box, text="Prêt. Aucun téléchargement en cours.",
@@ -422,19 +423,148 @@ class App3:
         self.queue_list.pack(fill="x", padx=16, pady=(0, 8))
         self.dl_queue = []
 
-        # --- 4. Derniers téléchargements (historique)
+        # --- 4. Derniers téléchargements (historique complet façon v2.x)
         tk.Label(box, text="🕘  Derniers téléchargements", bg=T.WHITE,
                  fg="#102c4a", font=(T.FONT, 11, "bold"),
                  anchor="w").pack(fill="x", padx=16, pady=(4, 2))
-        self.hist_list = tk.Listbox(box, bg=T.WHITE, fg=T.INK, relief="flat",
-                                    font=(T.FONT, 9), height=5,
-                                    highlightthickness=1,
-                                    highlightbackground=T.LINE)
-        self.hist_list.pack(fill="both", expand=True, padx=16, pady=(0, 14))
-        self._refresh_history()
+
+        # Filtre de l'historique (comme v2.x)
+        hrow = tk.Frame(box, bg=T.WHITE)
+        hrow.pack(fill="x", padx=16)
+        self.hist_search_var = tk.StringVar()
+        he = tk.Entry(hrow, textvariable=self.hist_search_var, bg=T.SKY,
+                      fg=T.INK, relief="flat", font=(T.FONT, 9))
+        he.pack(side="left", fill="x", expand=True, ipady=6)
+        he.insert(0, "")
+        self.hist_search_var.trace_add("write", lambda *a: self._refresh_history())
+        tk.Label(hrow, text="🔍 Filtrer :", bg=T.WHITE, fg=T.MUTED,
+                 font=(T.FONT, 9)).pack(side="left", padx=(8, 0))
+
+        cols = ("title", "fmt", "url")
+        table = tk.Frame(box, bg=T.WHITE)
+        table.pack(fill="x", padx=16, pady=(6, 4))
+        self.hist_tree = ttk.Treeview(table, columns=cols, show="headings",
+                                      selectmode="browse", height=5)
+        self.hist_tree.heading("title", text="Fichier")
+        self.hist_tree.heading("fmt", text="Format")
+        self.hist_tree.heading("url", text="Lien source")
+        self.hist_tree.column("title", width=260, anchor="w")
+        self.hist_tree.column("fmt", width=90, anchor="center")
+        self.hist_tree.column("url", width=280, anchor="w")
+        sb = ttk.Scrollbar(table, orient="vertical", command=self.hist_tree.yview)
+        self.hist_tree.configure(yscrollcommand=sb.set)
+        self.hist_tree.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+
+        # Actions historique : toutes les fonctions v2.x
+        act = tk.Frame(box, bg=T.WHITE)
+        act.pack(fill="x", padx=16, pady=(4, 14))
+        tk.Button(act, text="🛂 Passport", command=self._show_passport3,
+                  bg="#fde7f1", fg="#c2185b", relief="flat", bd=0,
+                  cursor="hand2", font=(T.FONT, 9, "bold"),
+                  padx=10, pady=5).pack(side="right", padx=(6, 0))
+        tk.Button(act, text="🔁 Retélécharger", command=self._redownload3,
+                  bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9, "bold"), padx=10, pady=5).pack(side="right")
+        tk.Button(act, text="📤 Export CSV", command=self._export_history3,
+                  bg=T.SKY, fg=T.NAVY, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9), padx=10, pady=5).pack(side="right",
+                                                          padx=(6, 0))
+        tk.Button(act, text="🗑 Vider", command=self._clear_history3,
+                  bg=T.SKY, fg=T.NAVY, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9), padx=10, pady=5).pack(side="right",
+                                                          padx=(6, 0))
 
         self.cancel_flag = False
         self._dl_running = False
+
+    # --- actions historique (réutilisent storage/db v2.x)
+    def _history_items(self):
+        rows = self._load_history()
+        q = (self.hist_search_var.get() or "").lower() if hasattr(self, "hist_search_var") else ""
+        out = []
+        for row in rows:
+            title, url, fmt = row[0], row[1], row[2]
+            if q and q not in (title or "").lower() and q not in (url or "").lower():
+                continue
+            out.append(row)
+        return out
+
+    def _show_passport3(self):
+        sel = self.hist_tree.selection()
+        if not sel:
+            messagebox.showinfo(APP_NAME3, "Sélectionnez d'abord un élément.")
+            return
+        rows = self._history_items()
+        try:
+            row = rows[int(sel[0])]
+        except (IndexError, ValueError):
+            return
+        title = row[0]
+        try:
+            from storage import db as store
+            p = store.get_passport(title)
+        except Exception:
+            p = None
+        if not p:
+            messagebox.showinfo(APP_NAME3, "Aucune fiche détaillée pour cet élément.")
+            return
+        from core.inspector import human_size
+        lines = [f"📄 Fichier : {p['title']}",
+                 f"🔗 URL : {p['url'] or '—'}",
+                 f"📅 Date : {p['created_at']}",
+                 f"📦 Taille : {human_size(p['size'] or 0)}",
+                 f"🔐 SHA-256 : {p['sha256'] or '—'}",
+                 f"💾 Dossier : {p['path'] or '—'}",
+                 "", "🕘 Chronologie :"]
+        for e in p["events"]:
+            lines.append(f"  • {e['at']} — {e['kind']} {e['detail']}")
+        messagebox.showinfo("🛂 Download Passport", "\n".join(lines))
+
+    def _redownload3(self):
+        sel = self.hist_tree.selection()
+        if not sel:
+            messagebox.showinfo(APP_NAME3, "Sélectionnez d'abord un élément.")
+            return
+        rows = self._history_items()
+        try:
+            row = rows[int(sel[0])]
+        except (IndexError, ValueError):
+            return
+        url, fmt = row[1], row[2] or "Automatique"
+        self.dl_url.delete(0, "end")
+        self.dl_url.insert(0, url)
+        self._start_download(url, fmt)
+
+    def _export_history3(self):
+        from tkinter import filedialog
+        path = filedialog.asksaveasfilename(
+            defaultextension=".csv", filetypes=[("CSV", "*.csv")],
+            initialfile="historique.csv")
+        if not path:
+            return
+        try:
+            import csv
+            with open(path, "w", encoding="utf-8-sig", newline="") as f:
+                w = csv.writer(f, delimiter=";")
+                w.writerow(["Fichier", "Format", "Lien source"])
+                for row in self._history_items():
+                    w.writerow(row[:3])
+            messagebox.showinfo(APP_NAME3, f"Historique exporté :\n{path}")
+        except OSError as e:
+            messagebox.showerror(APP_NAME3, f"Export impossible : {e}")
+
+    def _clear_history3(self):
+        if not messagebox.askyesno(APP_NAME3,
+                                   "Vider tout l'historique des téléchargements ?"):
+            return
+        try:
+            from storage import db as store
+            if hasattr(store, "clear_history"):
+                store.clear_history()
+        except Exception:
+            pass
+        self._refresh_history()
 
     def _clear_url_placeholder(self, event):
         if self.dl_url.get().startswith("Collez un lien"):
@@ -569,12 +699,12 @@ class App3:
         self._refresh_history()
 
     def _refresh_history(self):
-        if not hasattr(self, "hist_list"):
+        if not hasattr(self, "hist_tree"):
             return
-        self.hist_list.delete(0, "end")
-        for row in self._load_history()[:20]:
-            title = (row[0] if row else "")[:70]
-            self.hist_list.insert("end", title)
+        self.hist_tree.delete(*self.hist_tree.get_children())
+        for row in self._history_items()[:100]:
+            self.hist_tree.insert("", "end", values=(row[0][:60], row[2] or "—",
+                                                     row[1][:60]))
 
     def _ask_new_download(self):
         self.shell.show_page("Téléchargements")
