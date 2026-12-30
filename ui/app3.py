@@ -355,156 +355,160 @@ class App3:
 
     # ------------------------------------------------------- Téléchargements
     def page_downloads(self, page):
+        """Corps identique à la v2.x : sous-onglets (Télécharger / Rechercher /
+        Historique / Automation), étapes numérotées, sites populaires."""
         self._header(page, "Téléchargements",
-                     "Vidéos, musique, fichiers et logiciels — toutes les "
-                     "fonctions de Johnson Download.")
+                     "Vidéos, musique, fichiers — mêmes fonctions que la "
+                     "version 2.x.")
 
-        box = card(page)
-        box.pack(fill="both", expand=True, padx=30, pady=(6, 30))
+        # --- Barre de sous-onglets (comme la capture v2.x)
+        tabs = tk.Frame(page, bg=T.BG)
+        tabs.pack(fill="x", padx=30)
+        self.sub_pages = {}
+        self.sub_buttons = {}
+        for i, (label, icon) in enumerate([
+                ("Télécharger un lien", "⬇"), ("Rechercher", "🔍"),
+                ("Historique", "🕘"), ("Automation", "⚙")]):
+            b = tk.Button(tabs, text=f" {icon}  {label}",
+                          bg=T.WHITE if i else T.NAVY,
+                          fg=T.NAVY if i else T.WHITE,
+                          activebackground=T.NAVY_HOVER,
+                          activeforeground=T.WHITE, relief="flat", bd=0,
+                          cursor="hand2", font=(T.FONT, 10, "bold"),
+                          padx=16, pady=11,
+                          command=lambda n=label: self._show_sub(n))
+            b.pack(side="left", padx=(0, 3))
+            self.sub_buttons[label] = b
 
-        # --- 1. Lien + choix du format (comme la v2.x)
-        tk.Label(box, text="⇩  Nouveau téléchargement", bg=T.WHITE,
-                 fg="#102c4a", font=(T.FONT, 12, "bold"),
-                 anchor="w").pack(fill="x", padx=16, pady=(14, 6))
-        self.dl_url = tk.Entry(box, bg=T.SKY, fg=T.INK, relief="flat",
-                               font=(T.FONT, 10))
-        self.dl_url.pack(fill="x", padx=16, ipady=8)
-        self.dl_url.insert(0, "Collez un lien ici (vidéo, musique, fichier…)")
-        self.dl_url.bind("<FocusIn>", self._clear_url_placeholder)
+        # --- Conteneur des 4 sous-pages
+        self.sub_container = tk.Frame(page, bg=T.BG)
+        self.sub_container.pack(fill="both", expand=True, padx=30, pady=(8, 20))
+        self._sub_frames = {}
+        for label, builder in [
+                ("Télécharger un lien", self._sub_dl),
+                ("Rechercher", self._sub_search),
+                ("Historique", self._sub_history),
+                ("Automation", self._sub_automation)]:
+            f = tk.Frame(self.sub_container, bg=T.BG)
+            f.place(x=0, y=0, relwidth=1, relheight=1)
+            builder(f)
+            self._sub_frames[label] = f
+        self._show_sub("Télécharger un lien")
 
-        frow = tk.Frame(box, bg=T.WHITE)
-        frow.pack(fill="x", padx=16, pady=(8, 0))
-        tk.Label(frow, text="Format :", bg=T.WHITE, fg=T.MUTED,
-                 font=(T.FONT, 9)).pack(side="left")
-        self.dl_fmt = tk.StringVar(value="Vidéo (meilleure qualité)")
-        for label in ("Vidéo (meilleure qualité)", "Vidéo 1080p", "Vidéo 720p",
-                      "MP3 (audio seulement)", "Automatique"):
-            tk.Radiobutton(frow, text=label, variable=self.dl_fmt, value=label,
-                           bg=T.WHITE, fg=T.INK, font=(T.FONT, 9),
-                           selectcolor=T.SKY, activebackground=T.WHITE,
-                           cursor="hand2").pack(side="left", padx=(10, 0))
+    def _show_sub(self, name):
+        for n, b in self.sub_buttons.items():
+            b.config(bg=T.NAVY if n == name else T.WHITE,
+                     fg=T.WHITE if n == name else T.NAVY)
+        for n, f in self._sub_frames.items():
+            f.tkraise() if n == name else None
+        # tkraise ne suffit pas avec place : on empile dans l'ordre
+        self._sub_frames[name].tkraise()
 
-        brow = tk.Frame(box, bg=T.WHITE)
-        brow.pack(fill="x", padx=16, pady=(8, 0))
-        tk.Button(brow, text="⬇ Télécharger", command=self._download_from_entry,
-                  bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
-                  font=(T.FONT, 10, "bold"), padx=16, pady=8).pack(side="left")
-        tk.Button(brow, text="Ajouter à la file", command=self._queue_from_entry,
+    # ------------------------------------------------- sous-onglet : coller
+    def _sub_dl(self, parent):
+        card_f = tk.Frame(parent, bg=T.WHITE, highlightbackground=T.LINE,
+                          highlightthickness=1)
+        card_f.pack(fill="x")
+        inner = tk.Frame(card_f, bg=T.WHITE)
+        inner.pack(fill="x", padx=18, pady=16)
+
+        tk.Label(inner, text="1.  Collez le lien", bg=T.WHITE, fg=T.INK,
+                 font=(T.FONT, 11, "bold"), anchor="w").pack(fill="x")
+        row = tk.Frame(inner, bg=T.WHITE)
+        row.pack(fill="x", pady=(6, 14))
+        self.dl_url = tk.Entry(row, bg=T.SKY, fg=T.INK, relief="flat",
+                               font=(T.FONT, 11), insertbackground=T.INK)
+        self.dl_url.pack(side="left", fill="x", expand=True, ipady=9)
+        self.dl_url.insert(0, "")
+        self.dl_url.bind("<Return>", lambda e: self._download_from_entry())
+        tk.Button(row, text="📋 Coller", command=self._paste_clipboard3,
                   bg=T.SKY, fg=T.NAVY, relief="flat", bd=0, cursor="hand2",
-                  font=(T.FONT, 10, "bold"), padx=14, pady=8).pack(
+                  font=(T.FONT, 9, "bold"), padx=12, pady=8).pack(
             side="left", padx=(8, 0))
-        self.cancel_btn = tk.Button(brow, text="✖ Annuler",
-                                    command=self._cancel_download,
-                                    bg="#fdecea", fg=T.RED, relief="flat",
-                                    bd=0, cursor="hand2", font=(T.FONT, 10),
-                                    padx=14, pady=8, state="disabled")
-        self.cancel_btn.pack(side="left", padx=(8, 0))
+        tk.Button(row, text="🔍 Inspecter", command=self._inspect_link3,
+                  bg=T.SKY, fg=T.NAVY, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9, "bold"), padx=12, pady=8).pack(
+            side="left", padx=(6, 0))
 
-        # --- 2. Progression
+        tk.Label(inner, text="2.  Choisissez le format", bg=T.WHITE, fg=T.INK,
+                 font=(T.FONT, 11, "bold"), anchor="w").pack(fill="x")
+        self.dl_fmt = tk.StringVar(value="Automatique")
+        fmts = ["Vidéo (meilleure qualité)", "Vidéo 1080p", "Vidéo 720p",
+                "MP3 (audio seulement)", "Automatique"]
+        cb = ttk.Combobox(inner, textvariable=self.dl_fmt, values=fmts,
+                          state="readonly", font=(T.FONT, 11))
+        cb.pack(fill="x", pady=(6, 14))
+        self.dl_fmt.set("Automatique")
+
+        tk.Button(inner, text="⬇   TÉLÉCHARGER MAINTENANT",
+                  command=self._download_from_entry, bg=T.BLUE, fg=T.WHITE,
+                  relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 13, "bold"), pady=13).pack(fill="x")
+
+        # Sites populaires (comme la capture)
+        tk.Label(parent, text="Sites populaires — copiez le lien, ou cherchez "
+                              "dans l'onglet Rechercher :",
+                 bg=T.BG, fg=T.MUTED, font=(T.FONT, 9), anchor="w").pack(
+            fill="x", pady=(16, 4))
+        sites = tk.Frame(parent, bg=T.BG)
+        sites.pack(fill="x")
+        for name, url in [("▶ YouTube", "https://www.youtube.com"),
+                          ("♪ TikTok", "https://www.tiktok.com"),
+                          ("📘 Facebook", "https://www.facebook.com"),
+                          ("📷 Instagram", "https://www.instagram.com"),
+                          ("𝕏 X", "https://x.com")]:
+            tk.Button(sites, text=name,
+                      command=lambda u=url: (self.dl_url.delete(0, "end"),
+                                             self.dl_url.insert(0, u)),
+                      bg=T.WHITE, fg=T.INK, relief="flat", bd=0, cursor="hand2",
+                      font=(T.FONT, 9), padx=10, pady=6).pack(side="left",
+                                                              padx=(0, 6))
+        tk.Label(parent, text="Fonctionne avec YouTube, TikTok, Facebook, "
+                              "Instagram, X…\net avec les liens directs "
+                              "(image, PDF, ZIP, APK…).",
+                 bg=T.BG, fg=T.MUTED, font=(T.FONT, 9), justify="left",
+                 anchor="w").pack(fill="x", pady=(10, 8))
+
+        # Barre : dossier + progression + statut (bas de la capture)
+        drow = tk.Frame(parent, bg=T.BG)
+        drow.pack(fill="x", pady=(6, 2))
+        self.dir_label = tk.Label(drow, text=f"📁 {self.download_dir}",
+                                  bg=T.BG, fg=T.MUTED, font=(T.FONT, 9),
+                                  anchor="w")
+        self.dir_label.pack(side="left", fill="x", expand=True)
+        tk.Button(drow, text="📂 Changer", command=self._choose_dir,
+                  bg=T.WHITE, fg=T.NAVY, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9), padx=10, pady=4).pack(side="right",
+                                                          padx=(6, 0))
+        tk.Button(drow, text="Ouvrir", command=self._open_dir3,
+                  bg=T.WHITE, fg=T.NAVY, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9), padx=10, pady=4).pack(side="right")
+
         self.dl_progress = tk.DoubleVar(value=0)
-        bar_frame = tk.Frame(box, bg=T.WHITE)
-        bar_frame.pack(fill="x", padx=16, pady=(8, 0))
-        self.dl_bar = ttk.Progressbar(bar_frame, mode="determinate", maximum=100,
+        self.dl_bar = ttk.Progressbar(parent, mode="determinate", maximum=100,
                                       variable=self.dl_progress)
-        self.dl_bar.pack(fill="x", ipady=6)
+        self.dl_bar.pack(fill="x", pady=(6, 4))
 
-        self.dl_status = tk.Label(box, text="Prêt. Aucun téléchargement en cours.",
-                                  bg=T.WHITE, fg=T.MUTED, font=(T.FONT, 9),
-                                  anchor="w", wraplength=620, justify="left")
-        self.dl_status.pack(fill="x", padx=16, pady=(0, 8))
+        srow = tk.Frame(parent, bg=T.BG)
+        srow.pack(fill="x")
+        self.dl_status = tk.Label(srow, text="Prêt.", bg=T.BG, fg=T.MUTED,
+                                  font=(T.FONT, 9), anchor="w", wraplength=700,
+                                  justify="left")
+        self.dl_status.pack(side="left", fill="x", expand=True)
+        self.cancel_btn = tk.Button(srow, text="✋ Annuler",
+                                    command=self._cancel_download,
+                                    bg=T.WHITE, fg=T.MUTED, relief="flat",
+                                    bd=0, cursor="hand2", font=(T.FONT, 9),
+                                    padx=10, pady=4, state="disabled")
+        self.cancel_btn.pack(side="right")
 
-        # --- 3. File d'attente
-        tk.Label(box, text="📋  File d'attente", bg=T.WHITE, fg="#102c4a",
-                 font=(T.FONT, 11, "bold"), anchor="w").pack(
-            fill="x", padx=16, pady=(6, 2))
-        self.queue_list = tk.Listbox(box, bg=T.SKY, fg=T.INK, relief="flat",
-                                     font=(T.FONT, 9), height=3,
-                                     highlightthickness=0)
-        self.queue_list.pack(fill="x", padx=16, pady=(0, 8))
+        # File d'attente (journal)
+        self.queue_list = tk.Listbox(parent, bg=T.WHITE, fg=T.INK,
+                                     relief="flat", font=(T.FONT, 9), height=4,
+                                     highlightthickness=1,
+                                     highlightbackground=T.LINE)
+        self.queue_list.pack(fill="both", expand=True, pady=(8, 0))
         self.dl_queue = []
-
-        # --- 4. Derniers téléchargements (historique complet façon v2.x)
-        tk.Label(box, text="🕘  Derniers téléchargements", bg=T.WHITE,
-                 fg="#102c4a", font=(T.FONT, 11, "bold"),
-                 anchor="w").pack(fill="x", padx=16, pady=(4, 2))
-
-        # Filtre de l'historique (comme v2.x)
-        hrow = tk.Frame(box, bg=T.WHITE)
-        hrow.pack(fill="x", padx=16)
-        tk.Label(hrow, text="🔍 Filtrer :", bg=T.WHITE, fg=T.MUTED,
-                 font=(T.FONT, 9)).pack(side="left")
-        self.hist_search_var = tk.StringVar()
-        he = tk.Entry(hrow, textvariable=self.hist_search_var, bg=T.SKY,
-                      fg=T.INK, relief="flat", font=(T.FONT, 9))
-        he.pack(side="left", fill="x", expand=True, ipady=6, padx=(6, 0))
-        he.insert(0, "")
-        self.hist_search_var.trace_add("write", lambda *a: self._refresh_history())
-
-        cols = ("title", "fmt", "url")
-        table = tk.Frame(box, bg=T.WHITE)
-        table.pack(fill="x", padx=16, pady=(6, 4))
-        self.hist_tree = ttk.Treeview(table, columns=cols, show="headings",
-                                      selectmode="browse", height=4)
-        self.hist_tree.heading("title", text="Fichier")
-        self.hist_tree.heading("fmt", text="Format")
-        self.hist_tree.heading("url", text="Lien source")
-        self.hist_tree.column("title", width=260, anchor="w")
-        self.hist_tree.column("fmt", width=90, anchor="center")
-        self.hist_tree.column("url", width=280, anchor="w")
-        sb = ttk.Scrollbar(table, orient="vertical", command=self.hist_tree.yview)
-        self.hist_tree.configure(yscrollcommand=sb.set)
-        self.hist_tree.pack(side="left", fill="both", expand=True)
-        sb.pack(side="right", fill="y")
-
-        # Actions historique : toutes les fonctions v2.x
-        act = tk.Frame(box, bg=T.WHITE)
-        act.pack(fill="x", padx=16, pady=(4, 14))
-        tk.Button(act, text="🛂 Passport", command=self._show_passport3,
-                  bg="#fde7f1", fg="#c2185b", relief="flat", bd=0,
-                  cursor="hand2", font=(T.FONT, 9, "bold"),
-                  padx=10, pady=5).pack(side="right", padx=(6, 0))
-        tk.Button(act, text="🔁 Retélécharger", command=self._redownload3,
-                  bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
-                  font=(T.FONT, 9, "bold"), padx=10, pady=5).pack(side="right")
-        tk.Button(act, text="📤 Export CSV", command=self._export_history3,
-                  bg=T.SKY, fg=T.NAVY, relief="flat", bd=0, cursor="hand2",
-                  font=(T.FONT, 9), padx=10, pady=5).pack(side="right",
-                                                          padx=(6, 0))
-        tk.Button(act, text="🗑 Vider", command=self._clear_history3,
-                  bg=T.SKY, fg=T.NAVY, relief="flat", bd=0, cursor="hand2",
-                  font=(T.FONT, 9), padx=10, pady=5).pack(side="right",
-                                                          padx=(6, 0))
-
-        # --- 5. Automation Studio (règles v2.x, CDC §6)
-        tk.Label(box, text="⚙️  Automation Studio — règles « Quand… alors… »",
-                 bg=T.WHITE, fg="#102c4a", font=(T.FONT, 11, "bold"),
-                 anchor="w").pack(fill="x", padx=16, pady=(6, 2))
-        acols = ("name", "desc", "state")
-        atable = tk.Frame(box, bg=T.WHITE)
-        atable.pack(fill="x", padx=16, pady=(4, 4))
-        self.auto_tree = ttk.Treeview(atable, columns=acols, show="headings",
-                                      selectmode="browse", height=3)
-        self.auto_tree.heading("name", text="Règle")
-        self.auto_tree.heading("desc", text="Action")
-        self.auto_tree.heading("state", text="État")
-        self.auto_tree.column("name", width=200, anchor="w")
-        self.auto_tree.column("desc", width=300, anchor="w")
-        self.auto_tree.column("state", width=110, anchor="center")
-        asb = ttk.Scrollbar(atable, orient="vertical",
-                            command=self.auto_tree.yview)
-        self.auto_tree.configure(yscrollcommand=asb.set)
-        self.auto_tree.pack(side="left", fill="x", expand=True)
-        asb.pack(side="right", fill="y")
-        arow = tk.Frame(box, bg=T.WHITE)
-        arow.pack(fill="x", padx=16, pady=(2, 14))
-        tk.Button(arow, text="▶️ / ⏸ Basculer", command=self._toggle_rule3,
-                  bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
-                  font=(T.FONT, 9, "bold"), padx=10, pady=5).pack(side="right")
-        tk.Button(arow, text="↺ Réinitialiser", command=self._reset_rules3,
-                  bg=T.SKY, fg=T.NAVY, relief="flat", bd=0, cursor="hand2",
-                  font=(T.FONT, 9), padx=10, pady=5).pack(side="right",
-                                                          padx=(6, 0))
-        self._refresh_automation3()
 
         self.cancel_flag = False
         self._dl_running = False
@@ -1239,7 +1243,321 @@ class App3:
             messagebox.showerror("Johnson Download",
                                  f"Impossible d'ouvrir l'interface classique : {e}")
 
+    # ---------------------------------------------------- sous-onglets
+    def _sub_history(self, parent):
+        head = tk.Frame(parent, bg=T.BG)
+        head.pack(fill="x")
+        tk.Label(head, text="🕘  Historique des téléchargements", bg=T.BG,
+                 fg=T.INK, font=(T.FONT, 12, "bold"), anchor="w").pack(
+            side="left")
+        tk.Label(head, text="🔍 Filtrer :", bg=T.BG, fg=T.MUTED,
+                 font=(T.FONT, 9)).pack(side="left", padx=(18, 4))
+        self.hist_search_var = tk.StringVar()
+        he = tk.Entry(head, textvariable=self.hist_search_var, bg=T.WHITE,
+                      fg=T.INK, relief="flat", font=(T.FONT, 9))
+        he.pack(side="left", fill="x", expand=True, ipady=6)
+        self.hist_search_var.trace_add("write", lambda *a: self._refresh_history())
+
+        cols = ("title", "fmt", "url")
+        table = tk.Frame(parent, bg=T.WHITE, highlightbackground=T.LINE,
+                         highlightthickness=1)
+        table.pack(fill="both", expand=True, pady=(8, 4))
+        self.hist_tree = ttk.Treeview(table, columns=cols, show="headings",
+                                      selectmode="browse", height=8)
+        self.hist_tree.heading("title", text="Fichier")
+        self.hist_tree.heading("fmt", text="Format")
+        self.hist_tree.heading("url", text="Lien source")
+        self.hist_tree.column("title", width=300, anchor="w")
+        self.hist_tree.column("fmt", width=110, anchor="center")
+        self.hist_tree.column("url", width=330, anchor="w")
+        sb = ttk.Scrollbar(table, orient="vertical", command=self.hist_tree.yview)
+        self.hist_tree.configure(yscrollcommand=sb.set)
+        self.hist_tree.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+
+        act = tk.Frame(parent, bg=T.BG)
+        act.pack(fill="x", pady=(6, 0))
+        tk.Button(act, text="🛂 Passport", command=self._show_passport3,
+                  bg="#fde7f1", fg="#c2185b", relief="flat", bd=0,
+                  cursor="hand2", font=(T.FONT, 9, "bold"),
+                  padx=12, pady=6).pack(side="right", padx=(6, 0))
+        tk.Button(act, text="🔁 Retélécharger la sélection",
+                  command=self._redownload3, bg=T.BLUE, fg=T.WHITE,
+                  relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9, "bold"), padx=12, pady=6).pack(side="right")
+        tk.Button(act, text="📤 Export CSV", command=self._export_history3,
+                  bg=T.WHITE, fg=T.NAVY, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9), padx=12, pady=6).pack(side="right",
+                                                          padx=(6, 0))
+        tk.Button(act, text="🗑 Vider", command=self._clear_history3,
+                  bg=T.WHITE, fg=T.NAVY, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9), padx=12, pady=6).pack(side="right",
+                                                          padx=(6, 0))
+        self._refresh_history()
+
+    def _sub_automation(self, parent):
+        tk.Label(parent, text="⚙  Automation Studio", bg=T.BG, fg=T.INK,
+                 font=(T.FONT, 12, "bold"), anchor="w").pack(fill="x")
+        tk.Label(parent, text="Règles « Quand un téléchargement se termine → "
+                              "action ».", bg=T.BG, fg=T.MUTED,
+                 font=(T.FONT, 9), anchor="w").pack(fill="x", pady=(2, 8))
+        acols = ("name", "desc", "state")
+        atable = tk.Frame(parent, bg=T.WHITE, highlightbackground=T.LINE,
+                          highlightthickness=1)
+        atable.pack(fill="both", expand=True)
+        self.auto_tree = ttk.Treeview(atable, columns=acols, show="headings",
+                                      selectmode="browse", height=7)
+        self.auto_tree.heading("name", text="Règle")
+        self.auto_tree.heading("desc", text="Action")
+        self.auto_tree.heading("state", text="État")
+        self.auto_tree.column("name", width=230, anchor="w")
+        self.auto_tree.column("desc", width=340, anchor="w")
+        self.auto_tree.column("state", width=110, anchor="center")
+        asb = ttk.Scrollbar(atable, orient="vertical",
+                            command=self.auto_tree.yview)
+        self.auto_tree.configure(yscrollcommand=asb.set)
+        self.auto_tree.pack(side="left", fill="both", expand=True)
+        asb.pack(side="right", fill="y")
+        arow = tk.Frame(parent, bg=T.BG)
+        arow.pack(fill="x", pady=(8, 0))
+        tk.Button(arow, text="▶ / ⏸ Basculer", command=self._toggle_rule3,
+                  bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9, "bold"), padx=12, pady=6).pack(side="right",
+                                                                  padx=(6, 0))
+        tk.Button(arow, text="↺ Réinitialiser", command=self._reset_rules3,
+                  bg=T.WHITE, fg=T.NAVY, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9), padx=12, pady=6).pack(side="right")
+        self._refresh_automation3()
+
+    def _sub_search(self, parent):
+        """Recherche intégrée (moteur v2.x) : résultats en cartes + pagination."""
+        srow = tk.Frame(parent, bg=T.BG)
+        srow.pack(fill="x")
+        tk.Label(srow, text="⌕", bg=T.BG, fg=T.BLUE,
+                 font=(T.FONT, 16)).pack(side="left", padx=(0, 8))
+        self.search_var2 = tk.StringVar()
+        se = tk.Entry(srow, textvariable=self.search_var2, bg=T.WHITE, fg=T.INK,
+                      relief="flat", font=(T.FONT, 11), insertbackground=T.INK)
+        se.pack(side="left", fill="x", expand=True, ipady=8)
+        se.bind("<Return>", lambda e: self._media_search2(0))
+        self.source_var2 = tk.StringVar(value="Tout (toutes plateformes)")
+        src = tk.OptionMenu(srow, self.source_var2,
+                            "Tout (toutes plateformes)", "YouTube",
+                            "SoundCloud (musique)")
+        src.config(bg=T.WHITE, fg=T.NAVY, font=(T.FONT, 9), relief="flat",
+                   cursor="hand2", highlightthickness=0)
+        src.pack(side="left", padx=(10, 0))
+        tk.Button(srow, text="Rechercher", command=lambda: self._media_search2(0),
+                  bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 10, "bold"), padx=16, pady=8).pack(
+            side="left", padx=(10, 0))
+        self.search_info2 = tk.Label(parent, text="", bg=T.BG, fg=T.MUTED,
+                                     font=(T.FONT, 9), anchor="w")
+        self.search_info2.pack(fill="x", pady=(8, 4))
+        self.cards2 = tk.Frame(parent, bg=T.BG)
+        self.cards2.pack(fill="both", expand=True)
+        self.pages2 = tk.Frame(parent, bg=T.BG)
+        self.pages2.pack(fill="x", pady=(8, 0))
+        self._media_results2 = []
+
+    def _media_search2(self, page_num):
+        q = self.search_var2.get().strip()
+        if not q:
+            return
+        if q.startswith("http"):
+            self.dl_url.delete(0, "end")
+            self.dl_url.insert(0, q)
+            self._show_sub("Télécharger un lien")
+            self._download_from_entry()
+            return
+        self.search_info2.config(text=f"Recherche de « {q} »…", fg=T.MUTED)
+        for w in self.cards2.winfo_children():
+            w.destroy()
+        threading.Thread(target=self._media_worker2,
+                         args=(q, self.source_var2.get(), page_num),
+                         daemon=True).start()
+
+    def _media_worker2(self, q, source, page_num):
+        from johnson_download import search_media
+        results, err = search_media(q, source, page_num)
+
+        def _show():
+            try:
+                if not self.cards2.winfo_exists():
+                    return
+            except (tk.TclError, RuntimeError):
+                return
+            if err:
+                self.search_info2.config(
+                    text=f"⚠ Recherche échouée ({err[:50]}) — vérifiez la connexion.",
+                    fg=T.RED)
+                return
+            self._media_results2 = results
+            self._render_media2(q, page_num)
+        try:
+            self.shell.after(0, _show)
+        except RuntimeError:
+            pass
+
+    def _render_media2(self, q, page_num):
+        for w in self.cards2.winfo_children():
+            w.destroy()
+        for w in self.pages2.winfo_children():
+            w.destroy()
+        results = self._media_results2
+        if not results:
+            self.search_info2.config(text=f"Aucun résultat pour « {q} ».",
+                                     fg=T.MUTED)
+            return
+        self.search_info2.config(
+            text=f"{len(results)} résultats pour « {q} » — grandes cartes avec "
+                 "image, clic sur « Télécharger ».", fg=T.GREEN)
+        for i, r in enumerate(results):
+            row, col = divmod(i, 3)
+            c = self._media_card2(self.cards2, r)
+            c.grid(row=row, column=col, padx=(0, 12), pady=(0, 12),
+                   sticky="new")
+        for c in range(3):
+            self.cards2.columnconfigure(c, weight=1, uniform="res2")
+        self._load_thumbs2(results)
+        if page_num > 0:
+            tk.Button(self.pages2, text="← Précédent",
+                      command=lambda: self._media_search2(page_num - 1),
+                      bg=T.WHITE, fg=T.BLUE, relief="flat", bd=0,
+                      cursor="hand2", font=(T.FONT, 9, "bold"),
+                      padx=12, pady=6).pack(side="left")
+        tk.Label(self.pages2, text=f"Page {page_num + 1} / 5", bg=T.BG,
+                 fg=T.MUTED, font=(T.FONT, 9)).pack(side="left", padx=14)
+        if page_num < 4:
+            tk.Button(self.pages2, text="Suivant →",
+                      command=lambda: self._media_search2(page_num + 1),
+                      bg=T.WHITE, fg=T.BLUE, relief="flat", bd=0,
+                      cursor="hand2", font=(T.FONT, 9, "bold"),
+                      padx=12, pady=6).pack(side="left")
+
+    def _media_card2(self, parent, r):
+        c = tk.Frame(parent, bg=T.WHITE, highlightbackground=T.LINE,
+                     highlightthickness=1)
+        thumb = tk.Label(c, bg=T.SKY, text="⏳", fg=T.MUTED,
+                         font=(T.FONT, 14), height=5, anchor="center")
+        thumb.pack(fill="x", padx=10, pady=(10, 4))
+        c._thumb_lbl = thumb
+        tk.Label(c, text=r["title"][:70], bg=T.WHITE, fg=T.INK,
+                 font=(T.FONT, 10, "bold"), wraplength=250, justify="left",
+                 anchor="w").pack(fill="x", padx=12)
+        meta = " · ".join(x for x in (r.get("channel"), r.get("duration")) if x)
+        tk.Label(c, text=meta or r.get("kind", ""), bg=T.WHITE, fg=T.MUTED,
+                 font=(T.FONT, 8), anchor="w").pack(fill="x", padx=12,
+                                                    pady=(0, 8))
+        tk.Button(c, text="⬇ Télécharger",
+                  command=lambda: self._dl_result2(r), bg=T.BLUE, fg=T.WHITE,
+                  relief="flat", bd=0, cursor="hand2", font=(T.FONT, 9, "bold"),
+                  padx=12, pady=5).pack(anchor="w", padx=12, pady=(0, 12))
+        return c
+
+    def _load_thumbs2(self, results):
+        import requests as rq
+        from PIL import Image, ImageTk
+        import io as _io
+
+        def worker():
+            for i, r in enumerate(results[:30]):
+                url = r.get("thumb")
+                if not url:
+                    continue
+                try:
+                    resp = rq.get(url, timeout=6,
+                                  headers={"User-Agent": "Mozilla/5.0"})
+                    if resp.status_code != 200:
+                        continue
+                    img = Image.open(_io.BytesIO(resp.content))
+                    img.thumbnail((320, 180), Image.LANCZOS)
+                    photo = ImageTk.PhotoImage(img)
+                except Exception:
+                    continue
+
+                def _apply(idx=i, ph=photo):
+                    try:
+                        if not self.cards2.winfo_exists():
+                            return
+                        kids = self.cards2.winfo_children()
+                        if idx < len(kids):
+                            lbl = getattr(kids[idx], "_thumb_lbl", None)
+                            if lbl and lbl.winfo_exists():
+                                lbl.config(image=ph, text="")
+                                lbl.image = ph
+                    except tk.TclError:
+                        pass
+                try:
+                    self.shell.after(0, _apply)
+                except RuntimeError:
+                    return
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _dl_result2(self, r):
+        self._show_sub("Télécharger un lien")
+        self.dl_url.delete(0, "end")
+        self.dl_url.insert(0, r["url"])
+        self._download_from_entry()
+
     # ------------------------------------------------- actions téléchargement
+    def _paste_clipboard3(self):
+        try:
+            text = self.shell.clipboard_get().strip()
+        except tk.TclError:
+            self.dl_status.config(text="Presse-papiers vide.", fg=T.MUTED)
+            return
+        self.dl_url.delete(0, "end")
+        self.dl_url.insert(0, text)
+        self.dl_status.config(text="Lien collé : " + text[:80], fg=T.MUTED)
+
+    def _inspect_link3(self):
+        """Link Inspector v2.x (CDC §5.2) : analyse avant téléchargement."""
+        url = self.dl_url.get().strip()
+        if not url.startswith("http"):
+            messagebox.showwarning(APP_NAME3, "Collez d'abord un lien à analyser.")
+            return
+        try:
+            from core.inspector import human_size, inspect_url
+        except Exception as e:
+            messagebox.showerror(APP_NAME3, f"Inspecteur indisponible : {e}")
+            return
+        self.dl_status.config(text="Analyse du lien…", fg=T.MUTED)
+
+        def worker():
+            try:
+                info = inspect_url(url)
+            except Exception as e:
+                info = {"error": str(e), "ok": False}
+
+            def _show():
+                if not info.get("ok"):
+                    messagebox.showerror("🔍 Link Inspector",
+                                         f"Analyse impossible : "
+                                         f"{info.get('error', 'inaccessible')}")
+                    return
+                lines = [f"Domaine : {info.get('domain', '—')}",
+                         f"Protocole : {info.get('protocol', '—')}",
+                         f"Type : {info.get('kind') or info.get('content_type') or 'inconnu'}",
+                         f"Fichier annoncé : {info.get('filename') or '—'}",
+                         f"Taille annoncée : {human_size(info.get('size') or 0) or 'inconnue'}",
+                         f"Redirections : {info.get('redirects', 0)}",
+                         "État : ✅ accessible"]
+                for w in info.get("warnings", []):
+                    lines.append("⚠ " + w)
+                messagebox.showinfo("🔍 Link Inspector", "\n".join(lines))
+            try:
+                self.shell.after(0, _show)
+            except RuntimeError:
+                pass
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _open_dir3(self):
+        os.makedirs(self.download_dir, exist_ok=True)
+        if sys.platform == "win32":
+            os.startfile(self.download_dir)
+        else:
+            webbrowser.open("file://" + self.download_dir)
     def _download_software(self, software):
         """Télécharge depuis la source officielle, avec validation sécurité."""
         if not HAS_MODULES:
