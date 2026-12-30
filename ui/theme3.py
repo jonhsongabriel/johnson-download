@@ -35,3 +35,8 @@ ICONS = {
 }
 
 NAV_ORDER = list(ICONS.keys())
+
+# Espacements communs (même rythme sur toutes les pages)
+PAD = 30          # marge gauche/droite des pages
+GAP = 14          # espace entre deux cartes
+CARD_PAD = 18     # marge intérieure d'une carte

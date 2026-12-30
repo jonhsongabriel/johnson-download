@@ -16,7 +16,10 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 from ui import theme3 as T
-from ui.widgets import card, pill, software_card, stat, toast, scrollable
+from ui.widgets import (card, pill, software_card, stat, toast, scrollable,
+                        button, ResponsiveGrid, autowrap)
+from ui.images import ThumbLoader
+from ui.media_results import MediaResults
 from catalog import official, packs as packs_mod, guides
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -48,6 +51,10 @@ class App3:
         self.download_dir = DEFAULT_DIR
         self.catalog_versions = {}   # name -> version trouvée (ou None)
         os.makedirs(self.download_dir, exist_ok=True)
+        from concurrent.futures import ThreadPoolExecutor
+        self.loader = ThumbLoader(shell)            # miniatures (4 fils)
+        self.logo_pool = ThreadPoolExecutor(max_workers=4)   # logos
+        self._logo_mem = {}                         # nom -> image du logo
         self._register_all()
 
     # ------------------------------------------------------------ enregistrement
@@ -144,37 +151,27 @@ class App3:
                   font=(T.FONT, 10, "bold"), padx=14, pady=7).pack(
             side="left", padx=(10, 0))
 
-        # Statut + résultats
-        self.results_info = tk.Label(page, text="", bg=T.BG, fg=T.MUTED,
+        # Corps défilant : résultats, pagination puis logiciels populaires
+        body_outer, body = scrollable(page, T.BG)
+        body_outer.pack(fill="both", expand=True, padx=(T.PAD, T.PAD - 10),
+                        pady=(12, 0))
+        self.results_info = tk.Label(body, text="", bg=T.BG, fg=T.MUTED,
                                      font=(T.FONT, 9), anchor="w")
-        self.results_info.pack(fill="x", padx=30, pady=(10, 4))
-
-        # Zone de résultats (cartes avec miniatures, comme v2.x) — défilante
-        r_outer, r_inner = scrollable(page, T.BG)
-        r_outer.pack(fill="both", expand=True, padx=30)
-        self.cards_frame = r_inner
-
-        # Pagination
-        self.pages_frame = tk.Frame(page, bg=T.BG)
-        self.pages_frame.pack(fill="x", padx=30, pady=(8, 20))
-
+        self.results_info.pack(fill="x", pady=(0, 8))
+        self.mr_home = MediaResults(self.shell, body, self._dl_result,
+                                    self._view_result, self.loader)
+        self.mr_home.widget.pack(fill="x")
+        self.pages_frame = tk.Frame(body, bg=T.BG)
+        self.pages_frame.pack(fill="x", pady=(4, 0))
         self._media_results = []
-        self._media_images = {}
         self._media_query = ""
 
-        # Logiciels populaires sous les résultats
-        tk.Label(page, text="Logiciels populaires", bg=T.BG, fg="#102c4a",
-                 font=(T.FONT, 13, "bold"), anchor="w").pack(
-            fill="x", padx=30, pady=(6, 8))
-        grid = tk.Frame(page, bg=T.BG)
-        grid.pack(fill="x", padx=30, pady=(0, 30))
-        for i, s in enumerate(official.ALL[:3]):
-            c = software_card(grid, s, self._download_software,
-                              self._open_guide, self._open_site)
-            c.grid(row=0, column=i, padx=(0, 12), sticky="new")
-        grid.columnconfigure(tuple(range(3)), weight=1, uniform="pop")
-        threading.Thread(target=self._load_logos, args=(grid, official.ALL[:3]),
-                         daemon=True).start()
+        tk.Label(body, text="Logiciels populaires", bg=T.BG, fg="#102c4a",
+                 font=(T.FONT, 14, "bold"), anchor="w").pack(
+            fill="x", pady=(22, 12))
+        grid = tk.Frame(body, bg=T.BG)
+        grid.pack(fill="x", pady=(0, T.PAD))
+        self._fill_software_grid(grid, official.ALL[:4])
 
     def _paste_and_focus(self):
         try:
@@ -229,10 +226,8 @@ class App3:
             self._download_from_link()
             return
         self._media_query = q
-        self.results_info.config(
-            text=f"Recherche de « {q} »…", fg=T.MUTED)
-        for w in self.cards_frame.winfo_children():
-            w.destroy()
+        self.results_info.config(text=f"Recherche de « {q} »…", fg=T.MUTED)
+        self.mr_home.clear()
         threading.Thread(target=self._media_worker,
                          args=(q, self.source_var.get(), page_num),
                          daemon=True).start()
@@ -242,6 +237,11 @@ class App3:
         results, err = search_media(q, source, page_num)
 
         def _show():
+            try:
+                if not self.mr_home.widget.winfo_exists():
+                    return
+            except (tk.TclError, RuntimeError):
+                return
             if err:
                 self.results_info.config(
                     text=f"⚠ La recherche a échoué ({err[:60]}). Vérifiez votre "
@@ -252,100 +252,98 @@ class App3:
             self.results_info.config(
                 text=f"{len(results)} résultats pour « {q} » — page "
                      f"{page_num + 1}", fg=T.GREEN)
-        self.shell.after(0, _show)
+        try:
+            self.shell.after(0, _show)
+        except RuntimeError:
+            pass
 
     def _render_media_page(self, page_num):
-        for w in self.cards_frame.winfo_children():
-            w.destroy()
         for w in self.pages_frame.winfo_children():
             w.destroy()
-        self._media_images.clear()
         results = self._media_results
         if not results:
-            tk.Label(self.cards_frame, text="Aucun résultat.", bg=T.BG,
-                     fg=T.MUTED, font=(T.FONT, 10)).pack(pady=20)
+            self.mr_home.clear()
+            self.results_info.config(text="Aucun résultat.", fg=T.MUTED)
             return
-        # Cartes en grille 3 colonnes, miniatures chargées en arrière-plan
-        for i, r in enumerate(results):
-            row, col = divmod(i, 3)
-            c = self._media_card(self.cards_frame, r)
-            c.grid(row=row, column=col, padx=(0, 12), pady=(0, 12),
-                   sticky="new")
-        for c in range(3):
-            self.cards_frame.columnconfigure(c, weight=1, uniform="res")
-        self._load_thumbs(results)
-        # Pagination : Page précédente / suivante (jusqu'à 5 pages, comme v2.x)
+        self.mr_home.show(results)
+        self._pager(self.pages_frame, page_num, self._media_search)
+
+    def _pager(self, frame, page_num, go):
+        """Pagination Précédent / Page x / 5 / Suivant (comme la 2.x)."""
         if page_num > 0:
-            tk.Button(self.pages_frame, text="← Précédent",
-                      command=lambda: self._media_search(page_num - 1),
-                      bg=T.WHITE, fg=T.BLUE, relief="flat", bd=0,
-                      cursor="hand2", font=(T.FONT, 9, "bold"),
-                      padx=12, pady=6).pack(side="left")
-        tk.Label(self.pages_frame, text=f"Page {page_num + 1} / 5",
-                 bg=T.BG, fg=T.MUTED, font=(T.FONT, 9)).pack(side="left",
-                                                             padx=14)
+            button(frame, "← Précédent", lambda: go(page_num - 1),
+                   kind="secondary").pack(side="left")
+        tk.Label(frame, text=f"Page {page_num + 1} / 5", bg=T.BG, fg=T.MUTED,
+                 font=(T.FONT, 10)).pack(side="left", padx=14)
         if page_num < 4:
-            tk.Button(self.pages_frame, text="Suivant →",
-                      command=lambda: self._media_search(page_num + 1),
-                      bg=T.WHITE, fg=T.BLUE, relief="flat", bd=0,
-                      cursor="hand2", font=(T.FONT, 9, "bold"),
-                      padx=12, pady=6).pack(side="left")
+            button(frame, "Suivant →", lambda: go(page_num + 1),
+                   kind="secondary").pack(side="left")
 
-    def _media_card(self, parent, r):
-        c = card(parent)
-        thumb = tk.Label(c, bg=T.SKY, text="⏳", fg=T.MUTED,
-                         font=(T.FONT, 14), height=5, anchor="center")
-        thumb.pack(fill="x", padx=10, pady=(10, 4))
-        c._thumb_lbl = thumb
-        tk.Label(c, text=r["title"][:70], bg=T.WHITE, fg=T.INK,
-                 font=(T.FONT, 10, "bold"), wraplength=250,
-                 justify="left", anchor="w").pack(fill="x", padx=12)
-        meta = " · ".join(x for x in (r.get("channel"), r.get("duration")) if x)
-        tk.Label(c, text=meta or r.get("kind", ""), bg=T.WHITE, fg=T.MUTED,
-                 font=(T.FONT, 8), anchor="w").pack(fill="x", padx=12,
-                                                    pady=(0, 8))
-        tk.Button(c, text="⬇ Télécharger", command=lambda: self._dl_result(r),
-                  bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
-                  font=(T.FONT, 9, "bold"), padx=12, pady=5).pack(
-            anchor="w", padx=12, pady=(0, 12))
-        return c
+    def _view_result(self, r):
+        """Ouvre la page du résultat dans le navigateur (http/https seulement)."""
+        url = r.get("url") or ""
+        if url.startswith(("http://", "https://")):
+            import webbrowser
+            webbrowser.open(url)
 
-    def _load_thumbs(self, results):
-        """Télécharge les miniatures en arrière-plan et les affiche."""
-        import requests as rq
-        from PIL import Image, ImageTk
-        import io as _io
+    def _fill_software_grid(self, grid, items):
+        """Cartes logiciels en grille responsive ; logos chargés en arrière-plan
+        (cache mémoire d'abord, puis disque/réseau) sans jamais bloquer."""
+        cards = [software_card(grid, s, self._download_software, self._open_guide,
+                               self._open_site) for s in items]
+        grid._rg = ResponsiveGrid(grid, 400, max_cols=3)
+        grid._rg.set_items(cards)
+        for c, s in zip(cards, items):
+            if s.name in self._logo_mem:
+                c.set_logo(self._logo_mem[s.name])
+            else:
+                self.logo_pool.submit(self._logo_job, c, s)
 
-        def worker():
-            for i, r in enumerate(results[:30]):
-                url = r.get("thumb")
-                if not url:
-                    continue
+    def logo_label(self, parent, software, size=36):
+        """Pastille de logo (même rendu que sur les cartes) pour les listes."""
+        from PIL import ImageTk
+        from ui.images import logo_tile
+        lbl = tk.Label(parent, bg=T.WHITE, bd=0)
+
+        def _set(img):
+            try:
+                ph = ImageTk.PhotoImage(logo_tile(img, software.name, size))
+                lbl.config(image=ph)
+                lbl.image = ph
+            except tk.TclError:
+                pass
+        _set(self._logo_mem.get(software.name))
+        if software.name not in self._logo_mem:
+            def _job():
+                from catalog import logos
+                img = logos.logo_image(software.site, software.name)
+                if img is None:
+                    return
+                self._logo_mem[software.name] = img
                 try:
-                    resp = rq.get(url, timeout=6, headers={
-                        "User-Agent": "Mozilla/5.0"})
-                    if resp.status_code != 200:
-                        continue
-                    img = Image.open(_io.BytesIO(resp.content))
-                    img.thumbnail((320, 180), Image.LANCZOS)
-                    photo = ImageTk.PhotoImage(img)
-                except Exception:
-                    continue
+                    self.shell.after(0, lambda: lbl.winfo_exists() and _set(img))
+                except RuntimeError:
+                    pass
+            self.logo_pool.submit(_job)
+        return lbl
 
-                def _apply(idx=i, ph=photo):
-                    try:
-                        if not self.cards_frame.winfo_exists():
-                            return
-                        kids = self.cards_frame.winfo_children()
-                        if idx < len(kids):
-                            lbl = getattr(kids[idx], "_thumb_lbl", None)
-                            if lbl and lbl.winfo_exists():
-                                lbl.config(image=ph, text="")
-                                lbl.image = ph
-                    except tk.TclError:
-                        pass
-                self.shell.after(0, _apply)
-        threading.Thread(target=worker, daemon=True).start()
+    def _logo_job(self, c, s):
+        from catalog import logos
+        img = logos.logo_image(s.site, s.name)
+        if img is None:
+            return
+        self._logo_mem[s.name] = img
+
+        def _apply():
+            try:
+                if c.winfo_exists():
+                    c.set_logo(img)
+            except tk.TclError:
+                pass
+        try:
+            self.shell.after(0, _apply)
+        except RuntimeError:
+            pass
 
     def _dl_result(self, r):
         """Télécharge un résultat de recherche : bascule sur la page et lance."""
@@ -763,7 +761,7 @@ class App3:
         except yt_dlp.utils.DownloadCancelled:
             self.shell.after(0, lambda: self._dl_failed("Téléchargement annulé."))
         except Exception as e:
-            self.shell.after(0, lambda: self._dl_failed(str(e)))
+            self.shell.after(0, lambda msg=str(e): self._dl_failed(msg))
 
     def _dl_failed(self, msg):
         self.dl_status.config(text=f"⚠ {msg}", fg=T.RED)
@@ -801,79 +799,27 @@ class App3:
                      "Logiciels avec liens et versions officiels vérifiés.")
 
         row = tk.Frame(page, bg=T.BG)
-        row.pack(fill="x", padx=30, pady=(0, 10))
+        row.pack(fill="x", padx=T.PAD, pady=(0, 14))
         var = tk.StringVar()
         self._catalog_search_vars = getattr(self, "_catalog_search_vars", {})
         self._catalog_search_vars[page] = var
         se = tk.Entry(row, textvariable=var, bg=T.WHITE, fg=T.INK,
-                      relief="flat", font=(T.FONT, 11), insertbackground=T.INK)
-        se.pack(side="left", fill="x", expand=True, ipady=9, padx=(0, 10))
+                      relief="flat", font=(T.FONT, 11), insertbackground=T.INK,
+                      highlightthickness=1, highlightbackground=T.LINE,
+                      highlightcolor=T.BLUE)
+        se.pack(fill="x", ipady=9)
         se.insert(0, "")
         self._add_placeholder(se, "Rechercher un logiciel (ex : python, vidéo, "
                                   "archive…)")
         var.trace_add("write", lambda *a: self._refresh_catalog(page))
 
+        body_outer, body = scrollable(page, T.BG)
+        body_outer.pack(fill="both", expand=True, padx=(T.PAD, T.PAD - 10))
+        grid = tk.Frame(body, bg=T.BG)
+        grid.pack(fill="x", pady=(0, T.PAD))
         self._catalog_grid = getattr(self, "_catalog_grid", {})
-        self._catalog_grid[page] = self._build_catalog_grid(page, items)
+        self._catalog_grid[page] = grid
         self._refresh_catalog(page)
-
-    def _build_catalog_grid(self, page, items):
-        grid = tk.Frame(page, bg=T.BG)
-        grid.pack(fill="x", padx=30, pady=(0, 20))
-        self._fill_catalog_grid(grid, items)
-        return grid
-
-    def _fill_catalog_grid(self, grid, items):
-        """Grille 3 colonnes ; chaque carte reçoit le logo réel du site
-        officiel (chargé en arrière-plan, icône texte en attendant)."""
-        cols = 3
-        for i, s in enumerate(items):
-            r, c = divmod(i, cols)
-            card_w = software_card(grid, s, self._download_software,
-                                   self._open_guide, self._open_site)
-            card_w.grid(row=r, column=c, padx=(0, 12), pady=(0, 12),
-                        sticky="new")
-        for c in range(cols):
-            grid.columnconfigure(c, weight=1, uniform="cat")
-        # Logos réels en arrière-plan (ne bloque jamais l'affichage)
-        threading.Thread(target=self._load_logos, args=(grid, items),
-                         daemon=True).start()
-
-    def _load_logos(self, grid, items):
-        """Télécharge les favicons officiels puis met à jour chaque carte."""
-        try:
-            from catalog import logos
-        except Exception:
-            return
-        pending = []
-        for i, s in enumerate(items):
-            path = logos.favicon_path(s.site)
-            if path:
-                pending.append((i, path))
-
-        def _apply_all():
-            try:
-                if not grid.winfo_exists():
-                    return
-            except (tk.TclError, RuntimeError):
-                return
-            for idx, p in pending:
-                try:
-                    kids = list(grid.winfo_children())
-                    if idx < len(kids):
-                        kids[idx].destroy()
-                        r, c = divmod(idx, 3)
-                        software_card(grid, items[idx], self._download_software,
-                                      self._open_guide, self._open_site,
-                                      logo_path=p).grid(
-                            row=r, column=c, padx=(0, 12), pady=(0, 12),
-                            sticky="new")
-                except tk.TclError:
-                    pass
-        try:
-            self.shell.after(0, _apply_all)
-        except RuntimeError:
-            pass  # application fermée pendant le chargement : ignoré
 
     def _add_placeholder(self, entry, text):
         """Placeholder grisé qui disparaît au clic (champs de recherche)."""
@@ -901,37 +847,43 @@ class App3:
             q = ""   # le placeholder n'est pas une recherche
         for w in grid.winfo_children():
             w.destroy()
-        self._fill_catalog_grid(grid, official.search(q))
+        found = official.search(q)
+        if not found:
+            tk.Label(grid, text="Aucun logiciel ne correspond à cette recherche.",
+                     bg=T.BG, fg=T.MUTED, font=(T.FONT, 10)).pack(pady=24)
+            return
+        self._fill_software_grid(grid, found)
 
     def page_student(self, page):
         self._header(page, "Espace étudiant",
                      "Des packs prêts à installer pour réussir vos études.")
-        wrap = tk.Frame(page, bg=T.BG)
-        wrap.pack(fill="both", expand=True, padx=30, pady=(0, 30))
+        s_outer, wrap = scrollable(page, T.BG)
+        s_outer.pack(fill="both", expand=True, padx=(30, 20))
         for pack in packs_mod.PACKS:
             c = card(wrap)
-            c.pack(fill="x", pady=(0, 12))
-            top = tk.Frame(c, bg=T.WHITE)
-            top.pack(fill="x", padx=16, pady=(12, 4))
+            c.pack(fill="x", pady=(0, 14))
+            inner = tk.Frame(c, bg=T.WHITE)
+            inner.pack(fill="x", padx=T.CARD_PAD, pady=T.CARD_PAD)
+            top = tk.Frame(inner, bg=T.WHITE)
+            top.pack(fill="x")
             tk.Label(top, text=pack["icon"], bg=T.SKY, fg=T.NAVY,
-                     font=(T.FONT, 14), width=4, height=2).pack(side="left")
+                     font=(T.FONT, 16), width=3, height=1).pack(side="left", ipady=8)
             box = tk.Frame(top, bg=T.WHITE)
-            box.pack(side="left", padx=(12, 0), fill="x", expand=True)
+            box.pack(side="left", padx=(14, 0), fill="x", expand=True)
             tk.Label(box, text=pack["name"], bg=T.WHITE, fg=T.INK,
                      font=(T.FONT, 12, "bold"), anchor="w").pack(fill="x")
-            tk.Label(box, text=pack["description"], bg=T.WHITE, fg=T.MUTED,
-                     font=(T.FONT, 9), anchor="w", wraplength=520,
-                     justify="left").pack(fill="x")
-            items = tk.Frame(c, bg=T.WHITE)
-            items.pack(fill="x", padx=16, pady=(4, 12))
+            d = tk.Label(box, text=pack["description"], bg=T.WHITE, fg=T.MUTED,
+                         font=(T.FONT, 9), anchor="w", justify="left")
+            d.pack(fill="x", pady=(2, 0))
+            autowrap(d)
+            items = tk.Frame(inner, bg=T.WHITE)
+            items.pack(fill="x", pady=(12, 0))
             for s in packs_mod.pack_items(pack):
-                pill(items, f"{s.icon} {s.name}", bg=T.SKY,
-                     fg=T.NAVY).pack(side="left", padx=(0, 6))
-            tk.Button(items, text="Voir les logiciels du pack →",
-                      command=lambda p=pack: self._open_pack(p),
-                      bg=T.WHITE, fg=T.BLUE, relief="flat", bd=0,
-                      cursor="hand2", font=(T.FONT, 9, "bold")
-                      ).pack(side="right")
+                pill(items, s.name, bg=T.SKY, fg=T.NAVY).pack(side="left",
+                                                              padx=(0, 6))
+            button(items, "Voir les logiciels du pack →",
+                   lambda p=pack: self._open_pack(p),
+                   kind="secondary").pack(side="right")
 
     def _open_pack(self, pack):
         """Affiche les logiciels du pack dans le catalogue correspondant."""
@@ -977,8 +929,10 @@ class App3:
         self._notify_lbl.pack(fill="x", padx=16, pady=(0, 10))
 
         # ---- Versions officielles du catalogue logiciel
-        box = card(page)
-        box.pack(fill="both", expand=True, padx=30, pady=(0, 30))
+        upd_outer, upd_body = scrollable(page, T.BG)
+        upd_outer.pack(fill="both", expand=True, padx=(30, 20))
+        box = card(upd_body)
+        box.pack(fill="x", pady=(0, 30))
         tk.Label(box, text="⟳  Versions officielles du catalogue",
                  bg=T.WHITE, fg="#102c4a", font=(T.FONT, 12, "bold"),
                  anchor="w").pack(fill="x", padx=16, pady=(14, 6))
@@ -986,11 +940,10 @@ class App3:
         self.upd_rows = {}
         for s in official.ALL:
             row = tk.Frame(box, bg=T.WHITE)
-            row.pack(fill="x", padx=16, pady=4)
-            tk.Label(row, text=s.icon, bg=T.SKY, fg=T.NAVY,
-                     font=(T.FONT, 11), width=3, height=1).pack(side="left")
+            row.pack(fill="x", padx=16, pady=6)
+            self.logo_label(row, s, 40).pack(side="left")
             info = tk.Frame(row, bg=T.WHITE)
-            info.pack(side="left", padx=(10, 0), fill="x", expand=True)
+            info.pack(side="left", padx=(12, 0), fill="x", expand=True)
             tk.Label(info, text=s.name, bg=T.WHITE, fg=T.INK,
                      font=(T.FONT, 10, "bold"), anchor="w").pack(fill="x")
             ver_lbl = tk.Label(info, text="Vérification…", bg=T.WHITE,
@@ -1128,23 +1081,22 @@ class App3:
     def page_guides(self, page):
         self._header(page, "Guides d'installation",
                      "Pas-à-pas simples, écrits pour un débutant.")
-        box = tk.Frame(page, bg=T.BG)
-        box.pack(fill="both", expand=True, padx=30, pady=(0, 30))
+        g_outer, box = scrollable(page, T.BG)
+        g_outer.pack(fill="both", expand=True, padx=(30, 20))
         for s in official.ALL:
             c = card(box)
-            c.pack(fill="x", pady=(0, 10))
-            head = tk.Frame(c, bg=T.WHITE)
-            head.pack(fill="x", padx=16, pady=(12, 4))
-            tk.Label(head, text=f"{s.icon}  {s.name}", bg=T.WHITE, fg=T.INK,
-                     font=(T.FONT, 11, "bold"), anchor="w").pack(side="left")
-            tk.Button(head, text="Voir le guide →", command=lambda s=s:
-                      self._open_guide(s),
-                      bg=T.WHITE, fg=T.BLUE, relief="flat", bd=0,
-                      cursor="hand2", font=(T.FONT, 9, "bold")
-                      ).pack(side="right")
-            tk.Label(c, text=s.tagline, bg=T.WHITE, fg=T.MUTED,
-                     font=(T.FONT, 9), anchor="w").pack(fill="x", padx=16,
-                                                        pady=(0, 12))
+            c.pack(fill="x", pady=(0, 12))
+            row = tk.Frame(c, bg=T.WHITE)
+            row.pack(fill="x", padx=T.CARD_PAD, pady=14)
+            self.logo_label(row, s, 44).pack(side="left")
+            txt = tk.Frame(row, bg=T.WHITE)
+            txt.pack(side="left", padx=(14, 0), fill="x", expand=True)
+            tk.Label(txt, text=s.name, bg=T.WHITE, fg=T.INK,
+                     font=(T.FONT, 12, "bold"), anchor="w").pack(fill="x")
+            tk.Label(txt, text=s.tagline, bg=T.WHITE, fg=T.MUTED,
+                     font=(T.FONT, 9), anchor="w").pack(fill="x", pady=(2, 0))
+            button(row, "Voir le guide →", lambda s=s: self._open_guide(s),
+                   kind="secondary").pack(side="right")
 
     def _open_guide(self, software):
         """Fenêtre guide avec les étapes + bouton 'Ouvrir l'installateur'
@@ -1358,7 +1310,9 @@ class App3:
                  font=(T.FONT, 16)).pack(side="left", padx=(0, 8))
         self.search_var2 = tk.StringVar()
         se = tk.Entry(srow, textvariable=self.search_var2, bg=T.WHITE, fg=T.INK,
-                      relief="flat", font=(T.FONT, 11), insertbackground=T.INK)
+                      relief="flat", font=(T.FONT, 11), insertbackground=T.INK,
+                      highlightthickness=1, highlightbackground=T.LINE,
+                      highlightcolor=T.BLUE)
         se.pack(side="left", fill="x", expand=True, ipady=8)
         se.bind("<Return>", lambda e: self._media_search2(0))
         self.source_var2 = tk.StringVar(value="Tout (toutes plateformes)")
@@ -1366,21 +1320,21 @@ class App3:
                             "Tout (toutes plateformes)", "YouTube",
                             "SoundCloud (musique)")
         src.config(bg=T.WHITE, fg=T.NAVY, font=(T.FONT, 9), relief="flat",
-                   cursor="hand2", highlightthickness=0)
-        src.pack(side="left", padx=(10, 0))
-        tk.Button(srow, text="Rechercher", command=lambda: self._media_search2(0),
-                  bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
-                  font=(T.FONT, 10, "bold"), padx=16, pady=8).pack(
-            side="left", padx=(10, 0))
+                   cursor="hand2", highlightthickness=1,
+                   highlightbackground=T.LINE)
+        src.pack(side="left", padx=(10, 0), ipady=3)
+        button(srow, "Rechercher", lambda: self._media_search2(0),
+               pady=8).pack(side="left", padx=(10, 0))
         self.search_info2 = tk.Label(parent, text="", bg=T.BG, fg=T.MUTED,
                                      font=(T.FONT, 9), anchor="w")
-        self.search_info2.pack(fill="x", pady=(8, 4))
-        # zone défilante : les résultats et la pagination sont toujours accessibles
+        self.search_info2.pack(fill="x", pady=(10, 6))
         souter, sin = scrollable(parent, T.BG)
         souter.pack(fill="both", expand=True)
-        self.cards2 = sin
-        self.pages2 = tk.Frame(parent, bg=T.BG)
-        self.pages2.pack(fill="x", pady=(8, 0))
+        self.mr_sub = MediaResults(self.shell, sin, self._dl_result2,
+                                   self._view_result, self.loader)
+        self.mr_sub.widget.pack(fill="x")
+        self.pages2 = tk.Frame(sin, bg=T.BG)
+        self.pages2.pack(fill="x", pady=(4, 12))
         self._media_results2 = []
 
     def _media_search2(self, page_num):
@@ -1394,8 +1348,7 @@ class App3:
             self._download_from_entry()
             return
         self.search_info2.config(text=f"Recherche de « {q} »…", fg=T.MUTED)
-        for w in self.cards2.winfo_children():
-            w.destroy()
+        self.mr_sub.clear()
         threading.Thread(target=self._media_worker2,
                          args=(q, self.source_var2.get(), page_num),
                          daemon=True).start()
@@ -1406,7 +1359,7 @@ class App3:
 
         def _show():
             try:
-                if not self.cards2.winfo_exists():
+                if not self.mr_sub.widget.winfo_exists():
                     return
             except (tk.TclError, RuntimeError):
                 return
@@ -1423,99 +1376,19 @@ class App3:
             pass
 
     def _render_media2(self, q, page_num):
-        for w in self.cards2.winfo_children():
-            w.destroy()
         for w in self.pages2.winfo_children():
             w.destroy()
         results = self._media_results2
         if not results:
+            self.mr_sub.clear()
             self.search_info2.config(text=f"Aucun résultat pour « {q} ».",
                                      fg=T.MUTED)
             return
         self.search_info2.config(
-            text=f"{len(results)} résultats pour « {q} » — grandes cartes avec "
-                 "image, clic sur « Télécharger ».", fg=T.GREEN)
-        for i, r in enumerate(results):
-            row, col = divmod(i, 3)
-            c = self._media_card2(self.cards2, r)
-            c.grid(row=row, column=col, padx=(0, 12), pady=(0, 12),
-                   sticky="new")
-        for c in range(3):
-            self.cards2.columnconfigure(c, weight=1, uniform="res2")
-        self._load_thumbs2(results)
-        if page_num > 0:
-            tk.Button(self.pages2, text="← Précédent",
-                      command=lambda: self._media_search2(page_num - 1),
-                      bg=T.WHITE, fg=T.BLUE, relief="flat", bd=0,
-                      cursor="hand2", font=(T.FONT, 9, "bold"),
-                      padx=12, pady=6).pack(side="left")
-        tk.Label(self.pages2, text=f"Page {page_num + 1} / 5", bg=T.BG,
-                 fg=T.MUTED, font=(T.FONT, 9)).pack(side="left", padx=14)
-        if page_num < 4:
-            tk.Button(self.pages2, text="Suivant →",
-                      command=lambda: self._media_search2(page_num + 1),
-                      bg=T.WHITE, fg=T.BLUE, relief="flat", bd=0,
-                      cursor="hand2", font=(T.FONT, 9, "bold"),
-                      padx=12, pady=6).pack(side="left")
-
-    def _media_card2(self, parent, r):
-        c = tk.Frame(parent, bg=T.WHITE, highlightbackground=T.LINE,
-                     highlightthickness=1)
-        thumb = tk.Label(c, bg=T.SKY, text="⏳", fg=T.MUTED,
-                         font=(T.FONT, 14), height=5, anchor="center")
-        thumb.pack(fill="x", padx=10, pady=(10, 4))
-        c._thumb_lbl = thumb
-        tk.Label(c, text=r["title"][:70], bg=T.WHITE, fg=T.INK,
-                 font=(T.FONT, 10, "bold"), wraplength=250, justify="left",
-                 anchor="w").pack(fill="x", padx=12)
-        meta = " · ".join(x for x in (r.get("channel"), r.get("duration")) if x)
-        tk.Label(c, text=meta or r.get("kind", ""), bg=T.WHITE, fg=T.MUTED,
-                 font=(T.FONT, 8), anchor="w").pack(fill="x", padx=12,
-                                                    pady=(0, 8))
-        tk.Button(c, text="⬇ Télécharger",
-                  command=lambda: self._dl_result2(r), bg=T.BLUE, fg=T.WHITE,
-                  relief="flat", bd=0, cursor="hand2", font=(T.FONT, 9, "bold"),
-                  padx=12, pady=5).pack(anchor="w", padx=12, pady=(0, 12))
-        return c
-
-    def _load_thumbs2(self, results):
-        import requests as rq
-        from PIL import Image, ImageTk
-        import io as _io
-
-        def worker():
-            for i, r in enumerate(results[:30]):
-                url = r.get("thumb")
-                if not url:
-                    continue
-                try:
-                    resp = rq.get(url, timeout=6,
-                                  headers={"User-Agent": "Mozilla/5.0"})
-                    if resp.status_code != 200:
-                        continue
-                    img = Image.open(_io.BytesIO(resp.content))
-                    img.thumbnail((320, 180), Image.LANCZOS)
-                    photo = ImageTk.PhotoImage(img)
-                except Exception:
-                    continue
-
-                def _apply(idx=i, ph=photo):
-                    try:
-                        if not self.cards2.winfo_exists():
-                            return
-                        kids = self.cards2.winfo_children()
-                        if idx < len(kids):
-                            lbl = getattr(kids[idx], "_thumb_lbl", None)
-                            if lbl and lbl.winfo_exists():
-                                lbl.config(image=ph, text="")
-                                lbl.image = ph
-                    except tk.TclError:
-                        pass
-                try:
-                    self.shell.after(0, _apply)
-                except RuntimeError:
-                    return
-        threading.Thread(target=worker, daemon=True).start()
+            text=f"{len(results)} résultats pour « {q} » — clic sur « Télécharger » "
+                 "pour choisir un résultat.", fg=T.GREEN)
+        self.mr_sub.show(results)
+        self._pager(self.pages2, page_num, self._media_search2)
 
     def _dl_result2(self, r):
         self._show_sub("Télécharger un lien")
@@ -1613,9 +1486,9 @@ class App3:
                 self.shell.content,
                 f"✅ {software.name} téléchargé : {os.path.basename(dest)}"))
         except Exception as e:
-            self.shell.after(0, lambda: self._notify(
+            self.shell.after(0, lambda msg=str(e): self._notify(
                 self.shell.content,
-                f"⚠ {software.name} : {e}"))
+                f"⚠ {software.name} : {msg}"))
 
     def _open_site(self, software):
         webbrowser.open(software.site)

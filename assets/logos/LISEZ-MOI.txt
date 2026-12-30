@@ -1,0 +1,4 @@
+Placez ici vos logos officiels (facultatif) : un fichier par logiciel,
+nommé comme le logiciel en minuscules, ex. : mozilla-firefox.png, vlc-media-player.png,
+7-zip.png, visual-studio-code.png, git.png, python.png, node-js.png
+Ils sont utilisés en priorité sur ceux téléchargés depuis les sites.

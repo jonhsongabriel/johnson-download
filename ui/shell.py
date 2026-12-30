@@ -6,7 +6,9 @@ Seul le contenu change (pages empilées + tkraise), la sidebar ne se reconstruit
 jamais — conforme à la maquette et à la demande du développeur.
 """
 import os
+import webbrowser
 import tkinter as tk
+from tkinter import messagebox
 from ui import theme3 as T
 
 # Logo officiel de Johnson Download (lémurien) — affiché dans la sidebar
@@ -23,6 +25,8 @@ class Shell(tk.Tk):
         self.geometry("1180x900")
         self.minsize(980, 700)
         self.configure(bg=T.BG)
+        # Boutons plats sans cadre parasite (le cadre gris/blanc de Windows)
+        self.option_add("*Button.highlightThickness", 0)
         # Icône de fenêtre = logo officiel
         ico = os.path.join(BASE_DIR, "assets", "johnson.ico")
         if os.path.exists(ico):
@@ -47,8 +51,9 @@ class Shell(tk.Tk):
         topbar.pack_propagate(False)
         inner = tk.Frame(topbar, bg=T.WHITE)
         inner.pack(fill="both", expand=True, padx=30)
-        tk.Label(inner, text="Johnson Download", bg=T.WHITE, fg=T.MUTED,
-                 font=(T.FONT, 10)).pack(side="left")
+        self._tb_prefix = tk.Label(inner, text="Johnson Download", bg=T.WHITE,
+                                   fg=T.MUTED, font=(T.FONT, 10))
+        self._tb_prefix.pack(side="left")
         self.crumb = tk.Label(inner, text="Accueil", bg=T.WHITE, fg=T.INK,
                               font=(T.FONT, 10, "bold"))
         self.crumb.pack(side="left", padx=(4, 0))
@@ -71,6 +76,21 @@ class Shell(tk.Tk):
         self.account_btn = tbtn("👤 Connexion", self._open_account,
                                 bg=T.SKY, fg=T.NAVY)
         self.account_btn.pack(side="right", padx=(0, 8), pady=14)
+
+        # Fenêtre étroite : on masque « Johnson Download » devant le fil
+        # d'Ariane pour que les 4 boutons restent entièrement visibles.
+        self._tb_compact = False
+
+        def _topbar_resize(e):
+            compact = e.width < 940
+            if compact == self._tb_compact:
+                return
+            self._tb_compact = compact
+            if compact:
+                self._tb_prefix.pack_forget()
+            else:
+                self._tb_prefix.pack(side="left", before=self.crumb)
+        topbar.bind("<Configure>", _topbar_resize)
 
         # Conteneur des pages : sous la topbar
         self.pages_container = tk.Frame(self.content, bg=T.BG)
