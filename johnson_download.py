@@ -518,7 +518,6 @@ class JohnsonDownload:
                 f"Téléchargement de la mise à jour… {pct:.0f}%", MUTED))
 
         def worker():
-            ok = False
             try:
                 ok = download_update(tmp_exe, progress)
             except Exception:

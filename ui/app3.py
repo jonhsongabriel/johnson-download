@@ -318,8 +318,41 @@ class App3:
         self._header(page, "Mises à jour",
                      "Versions officielles consultées en direct — rien ne s'installe "
                      "sans votre accord.")
+
+        # ---- Mise à jour de Johnson Download lui-même (core/updater existant)
+        app_box = card(page)
+        app_box.pack(fill="x", padx=30, pady=(0, 12))
+        tk.Label(app_box, text="⟳  Johnson Download",
+                 bg=T.WHITE, fg="#102c4a", font=(T.FONT, 12, "bold"),
+                 anchor="w").pack(fill="x", padx=16, pady=(14, 4))
+        self.app_ver_lbl = tk.Label(app_box, text="Vérification…", bg=T.WHITE,
+                                    fg=T.MUTED, font=(T.FONT, 9), anchor="w")
+        self.app_ver_lbl.pack(fill="x", padx=16)
+        self.app_news_lbl = tk.Label(app_box, text="", bg=T.WHITE, fg=T.INK,
+                                     font=(T.FONT, 9), wraplength=600,
+                                     justify="left", anchor="w")
+        self.app_news_lbl.pack(fill="x", padx=16, pady=(2, 8))
+        row = tk.Frame(app_box, bg=T.WHITE)
+        row.pack(fill="x", padx=16, pady=(0, 14))
+        tk.Button(row, text="🔄 Vérifier maintenant", command=self._check_app_update,
+                  bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9, "bold"), padx=12, pady=6).pack(side="left")
+        if hasattr(self, "_app_dl_btn"):
+            self._app_dl_btn.destroy()
+        self._app_dl_btn = tk.Button(row, text="⬇ Installer la mise à jour",
+                                     command=self._install_app_update,
+                                     bg=T.GREEN, fg=T.WHITE, relief="flat",
+                                     bd=0, cursor="hand2",
+                                     font=(T.FONT, 9, "bold"), padx=12, pady=6,
+                                     state="disabled")
+        self._app_dl_btn.pack(side="left", padx=(8, 0))
+        self._notify_lbl = tk.Label(app_box, text="", bg=T.WHITE, fg=T.MUTED,
+                                    font=(T.FONT, 8), anchor="w")
+        self._notify_lbl.pack(fill="x", padx=16, pady=(0, 10))
+
+        # ---- Versions officielles du catalogue logiciel
         box = card(page)
-        box.pack(fill="both", expand=True, padx=30, pady=(6, 30))
+        box.pack(fill="both", expand=True, padx=30, pady=(0, 30))
         tk.Label(box, text="⟳  Versions officielles du catalogue",
                  bg=T.WHITE, fg="#102c4a", font=(T.FONT, 12, "bold"),
                  anchor="w").pack(fill="x", padx=16, pady=(14, 6))
@@ -356,13 +389,107 @@ class App3:
         if checker:
             threading.Thread(target=self._check_versions, daemon=True).start()
 
+    # --- Mise à jour de l'application (réutilise core/updater.py, §3.E)
+    def _check_app_update(self):
+        """Compare la version locale à la dernière release GitHub officielle."""
+        try:
+            from core.updater import compare_versions, get_latest_version
+            import johnson_download3
+            local = getattr(johnson_download3, "APP_VERSION", "3.0.0")
+        except Exception:
+            local = "3.0.0"
+        self.app_ver_lbl.config(text="Vérification en ligne…", fg=T.MUTED)
+
+        def worker():
+            try:
+                from core.updater import compare_versions, get_latest_version, release_url
+                latest = get_latest_version()
+            except Exception:
+                latest = None
+
+            def _show():
+                if latest is None:
+                    self.app_ver_lbl.config(
+                        text=f"Version installée : {local} — serveur indisponible",
+                        fg=T.AMBER)
+                    return
+                cmp = compare_versions(latest, local)
+                if cmp > 0:
+                    self.app_ver_lbl.config(
+                        text=f"Version {latest} disponible (installée : {local})",
+                        fg=T.GREEN)
+                    self.app_news_lbl.config(
+                        text="Consultez les nouveautés sur la page GitHub avant "
+                             "d'installer. Le téléchargement provient du dépôt "
+                             "officiel uniquement.")
+                    self._app_dl_btn.config(state="normal")
+                else:
+                    self.app_ver_lbl.config(
+                        text=f"✅ Vous êtes à jour (version {local})", fg=T.GREEN)
+                    self._app_dl_btn.config(state="disabled")
+            self.shell.after(0, _show)
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _install_app_update(self):
+        """Télécharge la mise à jour puis remplace l'exe au redémarrage.
+        Réutilise core/updater.download_update + le script de relance déjà
+        éprouvés en v2.9. Confirmation explicite (§3.E)."""
+        if not messagebox.askyesno(
+                "Johnson Download",
+                "Télécharger et installer la mise à jour maintenant ?\n\n"
+                "L'application se fermera et redémarrera automatiquement."):
+            return
+        self._notify_lbl.config(text="Téléchargement de la mise à jour…",
+                                fg=T.BLUE)
+        try:
+            from core.updater import download_update
+            import tempfile, subprocess, sys
+            tmp_exe = os.path.join(tempfile.gettempdir(), "JohnsonUpdate.exe")
+            bat = os.path.join(tempfile.gettempdir(), "JohnsonUpdate.bat")
+        except Exception as e:
+            self._notify_lbl.config(text=f"Erreur : {e}", fg=T.RED)
+            return
+
+        def worker():
+            ok = False
+            try:
+                ok = download_update(tmp_exe)
+            except Exception:
+                ok = False
+
+            def _done():
+                if not ok:
+                    self._notify_lbl.config(
+                        text="Échec du téléchargement — réessayez plus tard.",
+                        fg=T.RED)
+                    return
+                me = sys.executable if getattr(sys, "frozen", False) \
+                    else os.path.abspath(sys.argv[0])
+                with open(bat, "w", encoding="utf-8") as f:
+                    f.write(
+                        "@echo off\r\n"
+                        "timeout /t 2 /nobreak >nul\r\n"
+                        "taskkill /f /im \"Johnson Download.exe\" >nul 2>&1\r\n"
+                        "timeout /t 1 /nobreak >nul\r\n"
+                        f"copy /y \"{tmp_exe}\" \"{me}\" >nul\r\n"
+                        f"start \"\" \"{me}\"\r\n"
+                        f"del \"%~f0\"\r\n")
+                subprocess.Popen(["cmd", "/c", bat],
+                                 creationflags=subprocess.CREATE_NO_WINDOW)
+                self.shell.after(300, self.shell.destroy)
+            self.shell.after(0, _done)
+        threading.Thread(target=worker, daemon=True).start()
+
     def _check_versions(self):
         for name in list(self.upd_rows):
             ver = checker.latest_version(name)
 
             def _show(n=name, v=ver):
                 lbl = self.upd_rows.get(n)
-                if not lbl or not lbl.winfo_exists():
+                try:
+                    if not lbl or not lbl.winfo_exists():
+                        return
+                except RuntimeError:
                     return
                 if v:
                     lbl.config(text=f"Dernière version officielle : {v}",

@@ -11,6 +11,8 @@ import os
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+APP_VERSION = "3.0.0"
+
 from ui.shell import Shell
 from ui.app3 import App3
 
