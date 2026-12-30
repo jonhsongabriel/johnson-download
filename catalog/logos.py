@@ -15,19 +15,20 @@ UA = {"User-Agent": "JohnsonDownload/3.0"}
 TIMEOUT = 6
 
 
-def favicon_path(site_url):
-    """Chemin local du logo du site (téléchargé au besoin), ou None."""
+def favicon_path(site_url, size=128):
+    """Chemin local du logo du site (téléchargé au besoin), ou None.
+    Taille 128 pour un rendu net sur les grandes cartes."""
     try:
         domain = site_url.split("/")[2]
     except IndexError:
         return None
     os.makedirs(CACHE_DIR, exist_ok=True)
-    path = os.path.join(CACHE_DIR, domain.replace(".", "_") + ".png")
+    path = os.path.join(CACHE_DIR, f"{domain.replace('.', '_')}_{size}.png")
     if os.path.exists(path) and os.path.getsize(path) > 100:
         return path
     try:
         r = requests.get("https://www.google.com/s2/favicons",
-                         params={"domain": domain, "sz": 64},
+                         params={"domain": domain, "sz": size},
                          headers=UA, timeout=TIMEOUT)
         if r.status_code == 200 and len(r.content) > 100:
             with open(path, "wb") as f:

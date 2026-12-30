@@ -1904,3 +1904,77 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ============================================================
+# Recherche réutilisable pour l'interface 3.0 (additif, v2.x intact)
+# ============================================================
+
+def search_media(query, source="Tout (toutes plateformes)", page=0):
+    """Recherche de médias via le moteur 2.x, sans UI.
+    Retourne (results, err). results : liste de dicts
+    {title, channel, duration, kind, url, thumb}."""
+    if not HAS_YTDLP:
+        return [], "yt-dlp manquant."
+    prefix = SEARCH_SOURCES.get(source, "ytsearch")
+    per_source = SEARCH_COUNT
+    want = (page + 1) * per_source
+    opts = {"quiet": True, "no_warnings": True, "extract_flat": True,
+            "skip_download": True}
+    try:
+        import yt_dlp as _ytdlp
+        with _ytdlp.YoutubeDL(opts) as ydl:
+            if prefix == "all":
+                import concurrent.futures
+
+                def fetch(key):
+                    try:
+                        sub = ydl.extract_info(
+                            f"{key[:-2]}{want}:{query}", download=False)
+                        return (sub or {}).get("entries") or []
+                    except Exception:
+                        return []
+
+                with concurrent.futures.ThreadPoolExecutor(
+                        max_workers=len(SEARCH_ALL_SOURCES)) as ex:
+                    groups = list(ex.map(fetch, SEARCH_ALL_SOURCES))
+                entries = []
+                for i in range(max((len(g) for g in groups), default=0)):
+                    for g in groups:
+                        if i < len(g):
+                            entries.append(g[i])
+            else:
+                info = ydl.extract_info(
+                    f"{prefix}{want}:{query}", download=False)
+                entries = (info or {}).get("entries") or []
+                if prefix != "all":
+                    entries = entries[page * per_source:want]
+        results = []
+        for e in entries:
+            if not e:
+                continue
+            url = e.get("webpage_url") or e.get("url") or ""
+            ie = e.get("ie_key") or e.get("extractor") or ""
+            if not url.startswith("http") and e.get("id") and "youtube" in str(ie).lower():
+                url = "https://www.youtube.com/watch?v=" + e["id"]
+            if not url.startswith("http"):
+                continue
+            dur = e.get("duration")
+            thumb = e.get("thumbnail") or ""
+            eid = e.get("id") or ""
+            if not thumb and eid and "youtube" in str(ie).lower():
+                thumb = f"https://i.ytimg.com/vi/{eid}/mqdefault.jpg"
+            elif not thumb and "soundcloud" in str(ie).lower():
+                thumb = e.get("artwork_url") or ""
+            results.append({
+                "title": (e.get("title") or "").strip() or "(sans titre)",
+                "channel": e.get("channel") or e.get("uploader") or "",
+                "duration": format_duration(dur) if dur else "",
+                "kind": ("Vidéo YouTube" if "youtube" in str(ie).lower()
+                         else "Audio"),
+                "url": url,
+                "thumb": thumb,
+            })
+        return results, None
+    except Exception as e:
+        return [], str(e)

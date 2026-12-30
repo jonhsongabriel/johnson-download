@@ -87,58 +87,270 @@ class App3:
     def page_home(self, page):
         self._header(
             page, "Bonjour 👋, que souhaitez-vous télécharger ?",
-            "Retrouvez vos téléchargements, logiciels et outils au même endroit.",
-            ("＋ Nouveau téléchargement",
-             lambda: self.shell.show_page("Téléchargements")))
+            "Recherchez une vidéo ou collez un lien — comme dans la version 2.x.",
+            ("＋ Coller un lien", self._paste_and_focus))
 
-        # Recherche globale (Ctrl+K géré par le shell)
-        srow = tk.Frame(page, bg=T.BG)
+        # --- Recherche complète façon v2.x : source, requête, pagination
+        srow = card(page)
         srow.pack(fill="x", padx=30)
+        inner = tk.Frame(srow, bg=T.WHITE)
+        inner.pack(fill="x", padx=14, pady=12)
+
+        # Ligne 1 : sources + champ recherche
+        lrow = tk.Frame(inner, bg=T.WHITE)
+        lrow.pack(fill="x")
+        tk.Label(lrow, text="⌕", bg=T.WHITE, fg=T.BLUE,
+                 font=(T.FONT, 16)).pack(side="left", padx=(0, 8))
         self.search_var = tk.StringVar()
-        se = tk.Entry(srow, textvariable=self.search_var,
-                      bg=T.WHITE, fg=T.INK, relief="flat", bd=0,
-                      font=(T.FONT, 11), highlightthickness=1,
-                      highlightbackground=T.LINE, highlightcolor=T.BLUE)
-        se.pack(side="left", fill="x", expand=True, ipady=9)
+        se = tk.Entry(lrow, textvariable=self.search_var, bg=T.WHITE, fg=T.INK,
+                      relief="flat", font=(T.FONT, 12), insertbackground=T.INK)
+        se.pack(side="left", fill="x", expand=True, ipady=8)
         self._search_entry = se
-        se.insert(0, "")
-        se.bind("<Return>", lambda e: self._global_search())
-        tk.Label(srow, text="Ctrl + K", bg=T.WHITE, fg=T.MUTED,
-                 font=(T.FONT, 8)).pack(side="left", padx=(0, 10))
+        se.bind("<Return>", lambda e: self._media_search(0))
+        self.source_var = tk.StringVar(value="Tout (toutes plateformes)")
+        src = tk.OptionMenu(lrow, self.source_var, "Tout (toutes plateformes)",
+                            "YouTube", "SoundCloud (musique)")
+        src.config(bg=T.SKY, fg=T.NAVY, font=(T.FONT, 9), relief="flat",
+                   cursor="hand2", highlightthickness=0)
+        src.pack(side="left", padx=(10, 0))
+        tk.Button(lrow, text="Rechercher", command=lambda: self._media_search(0),
+                  bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 10, "bold"), padx=16, pady=7).pack(
+            side="left", padx=(10, 0))
 
-        # Stats
-        stats = tk.Frame(page, bg=T.BG)
-        stats.pack(fill="x", padx=30, pady=14)
-        n_software = len(official.ALL)
-        for icon, value, label in [
-                ("⇩", "—", "Téléchargements actifs"),
-                ("▣", str(n_software), "Logiciels au catalogue"),
-                ("⟳", "✓", "Versions vérifiées en ligne")]:
-            stat(stats, icon, value, label).pack(side="left", padx=(0, 12),
-                                                 fill="x", expand=True)
+        # Ligne 2 : coller un lien (comme v2.x : un lien -> téléchargement direct)
+        lrow2 = tk.Frame(inner, bg=T.WHITE)
+        lrow2.pack(fill="x", pady=(8, 0))
+        tk.Label(lrow2, text="⇩", bg=T.WHITE, fg=T.MUTED,
+                 font=(T.FONT, 12)).pack(side="left", padx=(0, 8))
+        self.link_var = tk.StringVar()
+        le = tk.Entry(lrow2, textvariable=self.link_var, bg=T.SKY, fg=T.INK,
+                      relief="flat", font=(T.FONT, 10), insertbackground=T.INK)
+        le.pack(side="left", fill="x", expand=True, ipady=7)
+        le.insert(0, "Ou collez un lien ici (vidéo, musique, fichier direct…)")
+        self._link_entry = le
+        le.bind("<FocusIn>", self._clear_link_placeholder)
+        le.bind("<Return>", lambda e: self._download_from_link())
+        self.link_fmt = tk.StringVar(value="Vidéo (meilleure qualité)")
+        fmts = ["Vidéo (meilleure qualité)", "Vidéo 1080p", "Vidéo 720p",
+                "MP3 (audio seulement)", "Automatique"]
+        fk = tk.OptionMenu(lrow2, self.link_fmt, *fmts)
+        fk.config(bg=T.SKY, fg=T.NAVY, font=(T.FONT, 9), relief="flat",
+                  cursor="hand2", highlightthickness=0)
+        fk.pack(side="left", padx=(10, 0))
+        tk.Button(lrow2, text="Télécharger", command=self._download_from_link,
+                  bg=T.GREEN, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 10, "bold"), padx=14, pady=7).pack(
+            side="left", padx=(10, 0))
 
-        # Logiciels populaires (4 premières cartes)
+        # Statut + résultats
+        self.results_info = tk.Label(page, text="", bg=T.BG, fg=T.MUTED,
+                                     font=(T.FONT, 9), anchor="w")
+        self.results_info.pack(fill="x", padx=30, pady=(10, 4))
+
+        # Zone de résultats (cartes avec miniatures, comme v2.x)
+        self.cards_frame = tk.Frame(page, bg=T.BG)
+        self.cards_frame.pack(fill="both", expand=True, padx=30)
+
+        # Pagination
+        self.pages_frame = tk.Frame(page, bg=T.BG)
+        self.pages_frame.pack(fill="x", padx=30, pady=(8, 20))
+
+        self._media_results = []
+        self._media_images = {}
+        self._media_query = ""
+
+        # Logiciels populaires sous les résultats
         tk.Label(page, text="Logiciels populaires", bg=T.BG, fg="#102c4a",
                  font=(T.FONT, 13, "bold"), anchor="w").pack(
-            fill="x", padx=30, pady=(4, 8))
+            fill="x", padx=30, pady=(6, 8))
         grid = tk.Frame(page, bg=T.BG)
-        grid.pack(fill="x", padx=30)
-        # cartes populaires : 3 par rangée pour rester lisibles
+        grid.pack(fill="x", padx=30, pady=(0, 30))
         for i, s in enumerate(official.ALL[:3]):
             c = software_card(grid, s, self._download_software,
                               self._open_guide, self._open_site)
             c.grid(row=0, column=i, padx=(0, 12), sticky="new")
         grid.columnconfigure(tuple(range(3)), weight=1, uniform="pop")
+        threading.Thread(target=self._load_logos, args=(grid, official.ALL[:3]),
+                         daemon=True).start()
 
-    def _global_search(self):
-        q = self.search_var.get()
-        self.shell.show_page("Applications")
-        page = self.shell.pages.get("Applications")
-        if page and hasattr(self, "_catalog_search_vars"):
-            var = self._catalog_search_vars.get(page)
-            if var is not None:
-                var.set(q)
-                self._refresh_catalog(page)
+    def _paste_and_focus(self):
+        try:
+            clip = self.shell.clipboard_get().strip()
+            if clip.startswith("http"):
+                self.link_var.set(clip)
+                self._download_from_link()
+                return
+        except tk.TclError:
+            pass
+        self._link_entry.focus_set()
+
+    def _clear_link_placeholder(self, event):
+        if self.link_var.get().startswith("Ou collez un lien"):
+            self.link_var.set("")
+
+    def _download_from_link(self):
+        """Télécharge le lien collé via le moteur 2.x (formats complets)."""
+        url = self.link_var.get().strip()
+        if not url.startswith("http"):
+            self.results_info.config(
+                text="⚠ Collez un lien valide, ou tapez une recherche ci-dessus.",
+                fg=T.RED)
+            return
+        if HAS_MODULES:
+            try:
+                url = validate_url(url)
+            except Exception as e:
+                self.results_info.config(text=f"⚠ Lien refusé : {e}", fg=T.RED)
+                return
+        self.results_info.config(text="Téléchargement lancé…", fg=T.BLUE)
+        self.shell.show_page("Téléchargements")
+        # préremplit la page Téléchargements et lance
+        self.link_var2 = self.link_var.get()
+        self.dl_url.delete(0, "end")
+        self.dl_url.insert(0, self.link_var2)
+        fmt_map = {"Vidéo (meilleure qualité)": "Vidéo (meilleure qualité)",
+                   "Vidéo 1080p": "Vidéo 1080p", "Vidéo 720p": "Vidéo 720p",
+                   "MP3 (audio seulement)": "MP3 (audio seulement)",
+                   "Automatique": "Automatique"}
+        self.dl_fmt.set(fmt_map.get(self.link_fmt.get(),
+                                    "Vidéo (meilleure qualité)"))
+        self._download_from_entry()
+
+    # --------------------------------------------------- recherche médias
+    def _media_search(self, page_num):
+        q = self.search_var.get().strip()
+        if not q:
+            return
+        if q.startswith("http"):
+            self.link_var.set(q)
+            self._download_from_link()
+            return
+        self._media_query = q
+        self.results_info.config(
+            text=f"Recherche de « {q} »…", fg=T.MUTED)
+        for w in self.cards_frame.winfo_children():
+            w.destroy()
+        threading.Thread(target=self._media_worker,
+                         args=(q, self.source_var.get(), page_num),
+                         daemon=True).start()
+
+    def _media_worker(self, q, source, page_num):
+        from johnson_download import search_media
+        results, err = search_media(q, source, page_num)
+
+        def _show():
+            if err:
+                self.results_info.config(
+                    text=f"⚠ La recherche a échoué ({err[:60]}). Vérifiez votre "
+                         "connexion.", fg=T.RED)
+                return
+            self._media_results = results
+            self._render_media_page(page_num)
+            self.results_info.config(
+                text=f"{len(results)} résultats pour « {q} » — page "
+                     f"{page_num + 1}", fg=T.GREEN)
+        self.shell.after(0, _show)
+
+    def _render_media_page(self, page_num):
+        for w in self.cards_frame.winfo_children():
+            w.destroy()
+        for w in self.pages_frame.winfo_children():
+            w.destroy()
+        self._media_images.clear()
+        results = self._media_results
+        if not results:
+            tk.Label(self.cards_frame, text="Aucun résultat.", bg=T.BG,
+                     fg=T.MUTED, font=(T.FONT, 10)).pack(pady=20)
+            return
+        # Cartes en grille 3 colonnes, miniatures chargées en arrière-plan
+        for i, r in enumerate(results):
+            row, col = divmod(i, 3)
+            c = self._media_card(self.cards_frame, r)
+            c.grid(row=row, column=col, padx=(0, 12), pady=(0, 12),
+                   sticky="new")
+        for c in range(3):
+            self.cards_frame.columnconfigure(c, weight=1, uniform="res")
+        self._load_thumbs(results)
+        # Pagination : Page précédente / suivante (jusqu'à 5 pages, comme v2.x)
+        if page_num > 0:
+            tk.Button(self.pages_frame, text="← Précédent",
+                      command=lambda: self._media_search(page_num - 1),
+                      bg=T.WHITE, fg=T.BLUE, relief="flat", bd=0,
+                      cursor="hand2", font=(T.FONT, 9, "bold"),
+                      padx=12, pady=6).pack(side="left")
+        tk.Label(self.pages_frame, text=f"Page {page_num + 1} / 5",
+                 bg=T.BG, fg=T.MUTED, font=(T.FONT, 9)).pack(side="left",
+                                                             padx=14)
+        if page_num < 4:
+            tk.Button(self.pages_frame, text="Suivant →",
+                      command=lambda: self._media_search(page_num + 1),
+                      bg=T.WHITE, fg=T.BLUE, relief="flat", bd=0,
+                      cursor="hand2", font=(T.FONT, 9, "bold"),
+                      padx=12, pady=6).pack(side="left")
+
+    def _media_card(self, parent, r):
+        c = card(parent)
+        thumb = tk.Label(c, bg=T.SKY, text="⏳", fg=T.MUTED,
+                         font=(T.FONT, 14), height=5, anchor="center")
+        thumb.pack(fill="x", padx=10, pady=(10, 4))
+        c._thumb_lbl = thumb
+        tk.Label(c, text=r["title"][:70], bg=T.WHITE, fg=T.INK,
+                 font=(T.FONT, 10, "bold"), wraplength=250,
+                 justify="left", anchor="w").pack(fill="x", padx=12)
+        meta = " · ".join(x for x in (r.get("channel"), r.get("duration")) if x)
+        tk.Label(c, text=meta or r.get("kind", ""), bg=T.WHITE, fg=T.MUTED,
+                 font=(T.FONT, 8), anchor="w").pack(fill="x", padx=12,
+                                                    pady=(0, 8))
+        tk.Button(c, text="⬇ Télécharger", command=lambda: self._dl_result(r),
+                  bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0, cursor="hand2",
+                  font=(T.FONT, 9, "bold"), padx=12, pady=5).pack(
+            anchor="w", padx=12, pady=(0, 12))
+        return c
+
+    def _load_thumbs(self, results):
+        """Télécharge les miniatures en arrière-plan et les affiche."""
+        import requests as rq
+        from PIL import Image, ImageTk
+        import io as _io
+
+        def worker():
+            for i, r in enumerate(results[:30]):
+                url = r.get("thumb")
+                if not url:
+                    continue
+                try:
+                    resp = rq.get(url, timeout=6, headers={
+                        "User-Agent": "Mozilla/5.0"})
+                    if resp.status_code != 200:
+                        continue
+                    img = Image.open(_io.BytesIO(resp.content))
+                    img.thumbnail((320, 180), Image.LANCZOS)
+                    photo = ImageTk.PhotoImage(img)
+                except Exception:
+                    continue
+
+                def _apply(idx=i, ph=photo):
+                    try:
+                        if not self.cards_frame.winfo_exists():
+                            return
+                        kids = self.cards_frame.winfo_children()
+                        if idx < len(kids):
+                            lbl = getattr(kids[idx], "_thumb_lbl", None)
+                            if lbl and lbl.winfo_exists():
+                                lbl.config(image=ph, text="")
+                                lbl.image = ph
+                    except tk.TclError:
+                        pass
+                self.shell.after(0, _apply)
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _dl_result(self, r):
+        """Télécharge un résultat de recherche : bascule sur la page et lance."""
+        self.shell.show_page("Téléchargements")
+        self.dl_url.delete(0, "end")
+        self.dl_url.insert(0, r["url"])
+        self._download_from_entry()
 
     # ------------------------------------------------------- Téléchargements
     def page_downloads(self, page):
@@ -419,25 +631,35 @@ class App3:
             from catalog import logos
         except Exception:
             return
+        pending = []
         for i, s in enumerate(items):
             path = logos.favicon_path(s.site)
             if path:
-                def _apply(g=grid, idx=i, p=path):
-                    try:
-                        if not g.winfo_exists():
-                            return
-                        kids = [w for w in g.winfo_children()]
-                        if idx < len(kids):
-                            kids[idx].destroy()
-                            r, c = divmod(idx, 3)
-                            software_card(g, items[idx], self._download_software,
-                                          self._open_guide, self._open_site,
-                                          logo_path=p).grid(
-                                row=r, column=c, padx=(0, 12), pady=(0, 12),
-                                sticky="new")
-                    except tk.TclError:
-                        pass
-                self.shell.after(0, _apply)
+                pending.append((i, path))
+
+        def _apply_all():
+            try:
+                if not grid.winfo_exists():
+                    return
+            except (tk.TclError, RuntimeError):
+                return
+            for idx, p in pending:
+                try:
+                    kids = list(grid.winfo_children())
+                    if idx < len(kids):
+                        kids[idx].destroy()
+                        r, c = divmod(idx, 3)
+                        software_card(grid, items[idx], self._download_software,
+                                      self._open_guide, self._open_site,
+                                      logo_path=p).grid(
+                            row=r, column=c, padx=(0, 12), pady=(0, 12),
+                            sticky="new")
+                except tk.TclError:
+                    pass
+        try:
+            self.shell.after(0, _apply_all)
+        except RuntimeError:
+            pass  # application fermée pendant le chargement : ignoré
 
     def _refresh_catalog(self, page):
         var = self._catalog_search_vars.get(page)
