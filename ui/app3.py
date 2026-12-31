@@ -21,6 +21,8 @@ from ui.widgets import (card, pill, software_card, stat, toast, scrollable,
 from ui.images import ThumbLoader
 from ui.media_results import MediaResults
 from catalog import official, packs as packs_mod, guides
+from catalog.limits import (FREE_ONLINE_DAILY, FREE_SOFT_DAILY,
+                            PRO_UPGRADE_MSG as limits_msg)
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
@@ -927,9 +929,42 @@ class App3:
                             "(référentiel officiel Chocolatey)…")
         lbl.pack(fill="x")
 
+    def _show_limit_banner(self, grid, q, what):
+        """Bandeau quand la limite gratuite est atteinte — propose Pro."""
+        holder = getattr(grid, "_hint_holder", None)
+        if holder is not None and holder.winfo_exists():
+            for w in holder.winfo_children():
+                w.destroy()
+            tk.Label(holder,
+                     text=f"⭐ Limite gratuite atteinte ({what}).\n{limits_msg()}",
+                     bg="#fdf3e0", fg=T.AMBER, font=(T.FONT, 10, "bold"),
+                     wraplength=700, justify="left", anchor="w"
+                     ).pack(fill="x", pady=4)
+            btns = tk.Frame(holder, bg="#fdf3e0")
+            btns.pack(fill="x", pady=(2, 8))
+            tk.Button(btns, text="⭐ Passer Pro", command=self.shell._open_pro,
+                      bg=T.GREEN, fg=T.WHITE, relief="flat", bd=0,
+                      cursor="hand2", font=(T.FONT, 10, "bold"),
+                      padx=14, pady=7).pack(side="left")
+            tk.Button(btns, text="🛒 Acheter Pro", command=self.shell._open_buy,
+                      bg=T.BLUE, fg=T.WHITE, relief="flat", bd=0,
+                      cursor="hand2", font=(T.FONT, 10, "bold"),
+                      padx=14, pady=7).pack(side="left", padx=(8, 0))
+        else:
+            messagebox.showwarning(APP_NAME3,
+                                   "Limite gratuite atteinte.\n\n" + limits_msg())
+
     def _online_worker(self, grid, q, done_cb=None, gen=0):
-        """Cherche le logiciel EN LIGNE (10 000+ logiciels Windows) et
-        affiche les cartes, triées par popularité."""
+        """Cherche le logiciel EN LIGNE (10 000+ logiciels Windows).
+        Version gratuite : limitée à quelques recherches/jour (catalogue
+        local toujours disponible). Pro : illimité."""
+        from catalog import limits
+        if limits.online_blocked():
+            self._show_limit_banner(grid, q, "recherche en ligne")
+            if done_cb:
+                done_cb()
+            return
+        limits.online_consume()
         from catalog import online_search
         results, err = online_search.search_online(q)
 
@@ -1573,9 +1608,19 @@ class App3:
         else:
             webbrowser.open("file://" + self.download_dir)
     def _download_software(self, software):
-        """Télécharge depuis la source officielle, avec validation sécurité."""
+        """Télécharge depuis la source officielle, avec validation sécurité.
+        Version gratuite : 3 logiciels/jour (Pro : illimité)."""
         if not HAS_MODULES:
             webbrowser.open(software.site)
+            return
+        from catalog import limits
+        if limits.soft_blocked():
+            if messagebox.askyesno(
+                    APP_NAME3,
+                    "⭐ Limite gratuite atteinte : "
+                    f"{FREE_SOFT_DAILY} logiciels par jour.\n\n"
+                    + limits_msg()):
+                self.shell._open_pro()
             return
         try:
             url = validate_url(software.url)
@@ -1583,10 +1628,14 @@ class App3:
             messagebox.showwarning("Johnson Download",
                                    f"Lien refusé par la sécurité : {e}")
             return
+        limits.soft_consume()
+        left = limits.soft_left()
         dest = os.path.join(self.download_dir,
                             os.path.basename(url.split("?")[0]) or "setup.exe")
         self._notify(self.shell.content,
-                     f"Téléchargement de {software.name} depuis la source officielle…")
+                     f"Téléchargement de {software.name} depuis la source "
+                     f"officielle… ({left} téléchargement(s) restant(s) "
+                     "aujourd'hui en version gratuite)")
         threading.Thread(target=self._dl_file_worker,
                          args=(software, url, dest), daemon=True).start()
 
