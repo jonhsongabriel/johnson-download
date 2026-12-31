@@ -89,17 +89,43 @@ ALL = APPS + DEV
 
 
 def search(query, items=None):
-    """Recherche insensible à la casse sur nom, mots-clés, catégorie."""
+    """Recherche approfondie : correspondance partielle, multi-mots tolérante
+    et classement par pertinence (score = nombre de champs correspondants).
+    - chaque mot peut matcher une partie d'un champ (ex : "pyth" -> Python)
+    - un logiciel trouvé sur 2 mots sur 3 remonte quand même (pas de all())
+    - tri : correspondance exacte du nom > tags > description"""
     q = (query or "").lower().strip()
     items = items if items is not None else ALL
     if not q:
         return list(items)
-    out = []
+    words = q.split()
+    scored = []
     for s in items:
-        hay = f"{s.name} {s.tagline} {s.category} {s.subcategory} {s.keywords}".lower()
-        if all(word in hay for word in q.split()):
-            out.append(s)
-    return out
+        name = s.name.lower()
+        tags = f"{s.tagline} {s.category} {s.subcategory} {s.keywords}".lower()
+        desc = s.description.lower()
+        score = 0
+        matched = 0
+        for w in words:
+            hit = 0
+            if w in name:
+                hit = 100 if name.startswith(w) or name == w else 60
+            elif w in tags:
+                hit = 40
+            elif len(w) >= 3 and w in desc:
+                hit = 20
+            elif len(w) >= 4 and w in name or any(
+                    w in t for t in tags.split()):
+                hit = 15
+            if hit:
+                matched += 1
+                score += hit
+        if matched:
+            # bonus si tous les mots sont trouvés, malus si peu
+            score += 25 * matched - (0 if matched == len(words) else 10)
+            scored.append((score, s))
+    scored.sort(key=lambda t: -t[0])
+    return [s for _, s in scored]
 
 
 def by_category(category):

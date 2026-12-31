@@ -82,7 +82,7 @@ PRO_PARALLEL = 3       # téléchargements simultanés en version Pro
 PRO_MAX_SPEED = "0"    # illimitée ; gratuit : "5M" (5 Mo/s) — argument de vente Pro
 BUY_URL = ""           # lien de votre page de vente (Gumroad, Lemon Squeezy...)
 
-SEARCH_COUNT = 20  # résultats par page
+SEARCH_COUNT = 30  # résultats par page (approfondi : 30 au lieu de 20)
 # Sources de recherche — seules celles SUPPORTÉES par yt-dlp (testées réellement)
 # (dmsearch/vmsearch/tiktoksearch n'existent pas : "Unsupported url scheme")
 SEARCH_SOURCES = {
@@ -90,7 +90,7 @@ SEARCH_SOURCES = {
     "YouTube": "ytsearch",
     "SoundCloud (musique)": "scsearch",
 }
-SEARCH_ALL_SOURCES = ["ytsearch20", "scsearch20"]  # 40 résultats pour « Tout »
+SEARCH_ALL_SOURCES = ["ytsearch30", "scsearch30"]  # 60 résultats pour « Tout »
 
 FMT_AUTO = "Détection automatique"
 FMT_BEST = "Vidéo (meilleure qualité)"

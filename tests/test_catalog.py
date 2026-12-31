@@ -31,14 +31,27 @@ check("2 catégories (Applications + Développement)", cats == {"Applications", 
 check("tous les liens sont HTTPS",
       all(s.url.startswith("https://") for s in official.ALL))
 domains = {s.url.split("/")[2] for s in official.ALL}
-FORBIDDEN = ("mega.nz", "mediafire", "zippyshare", "torrent", "crack",
+OFFICIAL_DOMAINS = (
+    "mozilla.org", "videolan.org", "7-zip.org", "visualstudio.com",
+    "github.com", "python.org", "nodejs.org",       # catalogue initial
+    "google.com", "microsoft.com", "brave.com", "opera.com",  # navigateurs
+    "audacityteam.org", "handbrake.fr", "gimp.org", "krita.org",
+    "obsproject.com",                                 # multimédia/graphisme
+    "libreoffice.org", "adobe.com", "notepad-plus.org",  # bureautique
+    "malwarebytes.com", "keepassxc.org",              # sécurité
+    "voidtools.com", "windirstat.net", "aka.ms",      # utilitaires
+    "qbittorrent.org",                                # p2p
+    "adoptium.net", "php.net", "getcomposer.org",     # dev langages
+    "laravel.com", "dev.mysql.com", "postgresql.org",
+    "mongodb.com", "docker.com", "flutter.dev",       # dev frameworks/bdd
+    "react.dev", "vuejs.org", "jetbrains.com",        # dev frameworks/ide
+    "eclipse.org", "apachefriends.org", "desktop.github.com")
+FORBIDDEN = ("mega.nz", "mediafire", "zippyshare", "crack", "pirate",
              "softonic", "cnet", "01net")
 check("aucun domaine douteux", not any(d for d in domains
                                        if any(f in d for f in FORBIDDEN)))
 check("domaines = éditeurs officiels",
-      all(any(o in d for o in ("mozilla.org", "videolan.org", "7-zip.org",
-                               "visualstudio.com", "github.com", "python.org",
-                               "nodejs.org"))
+      all(any(o in d for o in OFFICIAL_DOMAINS)
           for d in domains))
 
 print("=== catalog.packs ===")
