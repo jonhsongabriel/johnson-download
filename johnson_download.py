@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """
 Johnson Download — Téléchargeur universel
 Deux onglets simples :
@@ -1899,8 +1899,23 @@ def main():
         except Exception:
             pass
     root = tk.Tk()
-    JohnsonDownload(root)
-    root.mainloop()
+    # v3.0 : l'interface PRINCIPALE est la nouvelle plateforme (9 pages).
+    # L'interface classique reste accessible : Parametres -> 'Ouvrir
+    # l'interface classique'.
+    try:
+        from ui.shell import Shell
+        from ui.app3 import App3
+        root.withdraw()            # pas d'affichage de la fenetre classique
+        shell = Shell()
+        app = App3(shell)
+        shell._app3 = app
+        shell.show_page("Accueil")
+        shell.mainloop()
+    except Exception:
+        # repli robuste : si les modules v3 manquent, interface classique
+        root.deiconify()
+        JohnsonDownload(root)
+        root.mainloop()
 
 
 if __name__ == "__main__":
