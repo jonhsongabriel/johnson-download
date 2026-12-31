@@ -49,7 +49,8 @@ except ImportError:
 
 # ---------------------------------------------------------------- Constantes
 APP_NAME = "Johnson Download"
-APP_VERSION = "2.9.1"  # licence Pro (paiement unique), playlists Pro, file limitée en gratuit
+APP_VERSION = "3.0.0"  # v3.0 : plateforme (catalogue logiciels + interface 9 pages)
+# La version 2.x reste disponible : Paramètres v3 → « Ouvrir l'interface classique ».
 
 PAYPAL_URL = "https://www.paypal.com/donate/?business=jonhsonratsimbaherison@gmail.com"
 SPONSOR_URL = "https://github.com/sponsors/jonhsongabriel"
