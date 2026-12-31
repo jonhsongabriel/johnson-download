@@ -288,11 +288,24 @@ class App3:
 
     def _fill_software_grid(self, grid, items):
         """Cartes logiciels en grille responsive ; logos chargés en arrière-plan
-        (cache mémoire d'abord, puis disque/réseau) sans jamais bloquer."""
-        cards = [software_card(grid, s, self._download_software, self._open_guide,
+        (cache mémoire d'abord, puis disque/réseau) sans jamais bloquer.
+        Les cartes vont dans un Frame DÉDIÉ : grid() et pack() ne cohabitent pas."""
+        host = getattr(grid, "_cards_host", None)
+        if host is not None:
+            try:
+                host.destroy()
+            except tk.TclError:
+                pass
+        host = tk.Frame(grid, bg=T.BG)
+        host.pack(fill="both", expand=True)
+        grid._cards_host = host
+        cards = [software_card(host, s, self._download_software, self._open_guide,
                                self._open_site) for s in items]
-        grid._rg = ResponsiveGrid(grid, 400, max_cols=3)
-        grid._rg.set_items(cards)
+        rg = ResponsiveGrid(host, 400, max_cols=3)
+        host._rg = rg
+        host._rg.set_items(cards)
+        # forcer le calcul de colonnes dès que la largeur est connue
+        host.after(120, lambda: rg._on_conf(None))
         for c, s in zip(cards, items):
             if s.name in self._logo_mem:
                 c.set_logo(self._logo_mem[s.name])
@@ -842,17 +855,122 @@ class App3:
         grid = self._catalog_grid.get(page)
         if not var or not grid:
             return
+        # la grille peut avoir été détruite si la page a été recréée
+        try:
+            alive = grid.winfo_exists()
+        except (tk.TclError, RuntimeError):
+            alive = False
+        if not alive:
+            return
         q = var.get()
         if q == getattr(self, "_placeholder_text", None):
             q = ""   # le placeholder n'est pas une recherche
-        for w in grid.winfo_children():
-            w.destroy()
-        found = official.search(q)
-        if not found:
-            tk.Label(grid, text="Aucun logiciel ne correspond à cette recherche.",
-                     bg=T.BG, fg=T.MUTED, font=(T.FONT, 10)).pack(pady=24)
+        # reset complet : grille + bandeau d'info (toujours en premier)
+        # on marque la génération pour que les réponses réseau périmées
+        # (recherche remplacée) n'écrasent pas l'affichage courant
+        self._gen = getattr(self, "_gen", 0) + 1
+        gen = self._gen
+        grid._gen = gen
+        holder = getattr(grid, "_hint_holder", None)
+        if holder is not None:
+            try:
+                holder.destroy()
+            except tk.TclError:
+                pass
+            grid._hint_holder = None
+        for w in list(grid.winfo_children()):
+            try:
+                w.destroy()
+            except tk.TclError:
+                pass
+        try:
+            found = official.search(q)
+        except Exception:
+            found = []
+        if found:
+            self._online_hint(grid, q, 0)
+            self._fill_software_grid(grid, found)
             return
-        self._fill_software_grid(grid, found)
+        # PAS trouvé dans le catalogue local -> recherche EN LIGNE illimitée
+        self._online_hint(grid, q, 1)
+        # anti-doublon : un seul worker à la fois pour cette grille
+        if getattr(grid, "_online_busy", False):
+            return
+        grid._online_busy = True
+        gen = self._gen          # génération au moment du lancement
+
+        def _clear_busy():
+            grid._online_busy = False
+        threading.Thread(target=self._online_worker,
+                         args=(grid, q, _clear_busy, gen),
+                         daemon=True).start()
+
+    def _online_hint(self, grid, q, state):
+        """Ligne d'information au-dessus des résultats : local, en ligne…
+        (Dans un frame séparé, car la grille utilise grid(), pas pack().)"""
+        holder = getattr(grid, "_hint_holder", None)
+        if holder is None:
+            holder = tk.Frame(grid, bg=T.BG)
+            holder.pack(fill="x", pady=(0, 6))
+            grid._hint_holder = holder
+        for w in holder.winfo_children():
+            w.destroy()
+        lbl = tk.Label(holder, text="", bg=T.BG, fg=T.MUTED,
+                       font=(T.FONT, 9), anchor="w")
+        if not q:
+            lbl.config(text=f"{len(official.ALL)} logiciels dans le catalogue "
+                            "— tapez pour rechercher, y compris EN LIGNE.")
+        elif state == 0:
+            lbl.config(text=f"Catalogue : résultats pour « {q} ».")
+        else:
+            lbl.config(text=f"Recherche EN LIGNE pour « {q} » "
+                            "(référentiel officiel Chocolatey)…")
+        lbl.pack(fill="x")
+
+    def _online_worker(self, grid, q, done_cb=None, gen=0):
+        """Cherche le logiciel EN LIGNE (10 000+ logiciels Windows) et
+        affiche les cartes, triées par popularité."""
+        from catalog import online_search
+        results, err = online_search.search_online(q)
+
+        def _show():
+            try:
+                if not grid.winfo_exists():
+                    return
+            except (tk.TclError, RuntimeError):
+                return  # page fermée ou recherche remplacée : on abandonne
+            if err:
+                tk.Label(grid, text=f"⚠ {err}", bg=T.BG, fg=T.RED,
+                         font=(T.FONT, 10)).pack(pady=16)
+                return
+            if not results:
+                tk.Label(grid, text=f"Aucun logiciel trouvé pour « {q} » "
+                                    "(ni dans le catalogue, ni en ligne).",
+                         bg=T.BG, fg=T.MUTED, font=(T.FONT, 10)).pack(pady=24)
+                return
+            if getattr(grid, "_gen", gen) != gen:
+                return  # une recherche plus récente a pris le relais
+            holder = getattr(grid, "_hint_holder", None)
+            if holder is not None and holder.winfo_exists():
+                for w in holder.winfo_children():
+                    w.destroy()
+                tk.Label(holder, text=f"🌐 {len(results)} logiciels trouvés "
+                                      f"EN LIGNE pour « {q} » — cliquez « Site "
+                                      "officiel » pour télécharger chez "
+                                      "l'éditeur.",
+                         bg=T.BG, fg=T.GREEN, font=(T.FONT, 9, "bold"),
+                         anchor="w").pack(fill="x", pady=(0, 6))
+            self._fill_software_grid(grid, results)
+        try:
+            self.shell.after(0, _show)
+        except RuntimeError:
+            pass
+        finally:
+            if done_cb:
+                try:
+                    done_cb()
+                except Exception:
+                    pass
 
     def page_student(self, page):
         self._header(page, "Espace étudiant",
